@@ -1,7 +1,8 @@
 // Vercel Function: Tanya AI (Gemini) untuk brosilomilo.id
 // API key Gemini disimpan di Environment Variables Vercel (GEMINI_API_KEY), bukan di kode ini.
 const PROJECT_ID = "brosilomiloid";
-const MODEL = "gemini-2.5-flash";
+// Model bisa diganti tanpa ubah kode: isi variabel GEMINI_MODEL di Vercel. gemini-2.5-flash sudah deprecated.
+const MODEL_DEFAULT = "gemini-3.5-flash-lite";
 const LIMIT_DEFAULT = 20;
 const MAX_PERTANYAAN = 1000, MAX_KONTEKS = 3000;
 const JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
@@ -9,6 +10,7 @@ const ORIGIN_DEFAULT = [
   "https://brosilomilo.id",
   "https://www.brosilomilo.id",
   "https://brosilomilo.github.io",
+  "https://brosilomiloid.vercel.app",
   "http://localhost:5500",
   "http://127.0.0.1:5500"
 ];
@@ -113,18 +115,24 @@ module.exports = async (req, res) => {
   const prompt = konteks ? `Konteks soal:\n${konteks}\n\nPertanyaan siswa: ${pertanyaan}` : pertanyaan;
 
   // 5) Panggil Gemini
+  const MODEL = (process.env.GEMINI_MODEL || MODEL_DEFAULT).trim();
   try {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODEL)}:generateContent`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: SYSTEM }] },
         contents: [{ role: "user", parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.4, maxOutputTokens: 2048, thinkingConfig: { thinkingBudget: 0 } }
+        generationConfig: { maxOutputTokens: 2048 }
       })
     });
     if (r.status === 429) return out(429, { error: "Jatah AI gratis sedang penuh. Coba lagi beberapa saat." });
-    if (!r.ok) return out(502, { error: "Permintaan ditolak oleh layanan AI." });
+    if (!r.ok) {
+      let msg = "";
+      try { const e = await r.json(); msg = (e.error && (e.error.message || e.error.status)) || ""; } catch (x) {}
+      console.error("Gemini menolak", r.status, MODEL, msg);
+      return out(502, { error: `Permintaan ditolak oleh layanan AI (kode ${r.status}, model ${MODEL}): ${String(msg).slice(0, 160)}` });
+    }
     const j = await r.json();
     const jawaban = ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).map(x => x.text || "").join("").trim();
     if (!jawaban) return out(502, { error: "Model tidak mengembalikan jawaban." });
