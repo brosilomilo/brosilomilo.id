@@ -1,0 +1,871 @@
+[
+  {
+    "id": "TKA-MAT-001",
+    "jalur": "TKA",
+    "subtes": "MAT",
+    "topik": "Persamaan Linear",
+    "kesulitan": "mudah",
+    "soal": "Jika 2x + 5 = 17, maka nilai x adalah ...",
+    "opsi": {
+      "A": "4",
+      "B": "5",
+      "C": "6",
+      "D": "7",
+      "E": "8"
+    },
+    "kunci": "C",
+    "pembahasan": "Pindahkan 5 ke ruas kanan: 2x = 12, lalu bagi 2 sehingga x = 6.",
+    "langkah_ai": [
+      {
+        "tipe": "langkah",
+        "teks": "Tulis persamaan yang diberikan: 2x + 5 = 17. Tujuan kita adalah mendapatkan x sendirian di satu ruas."
+      },
+      {
+        "tipe": "rumus",
+        "teks": "Konsep: lakukan operasi yang sama pada kedua ruas agar persamaan tetap seimbang."
+      },
+      {
+        "tipe": "coretan",
+        "teks": "2x + 5 − 5 = 17 − 5\n2x = 12"
+      },
+      {
+        "tipe": "langkah",
+        "teks": "Sekarang bagi kedua ruas dengan 2 untuk menghilangkan koefisien x."
+      },
+      {
+        "tipe": "coretan",
+        "teks": "x = 12 ÷ 2\nx = 6"
+      },
+      {
+        "tipe": "kesimpulan",
+        "teks": "Nilai x adalah 6, jadi jawaban yang benar adalah C."
+      }
+    ]
+  },
+  {
+    "id": "TKA-MAT-002",
+    "jalur": "TKA",
+    "subtes": "MAT",
+    "topik": "Geometri",
+    "kesulitan": "sedang",
+    "soal": "Sebuah lingkaran memiliki jari-jari 14 cm. Berapakah luas lingkaran tersebut? (π = 22/7)",
+    "opsi": {
+      "A": "44 cm²",
+      "B": "154 cm²",
+      "C": "308 cm²",
+      "D": "616 cm²",
+      "E": "1.232 cm²"
+    },
+    "kunci": "D",
+    "pembahasan": "L = π × r² = 22/7 × 14 × 14 = 22 × 2 × 14 = 616 cm².",
+    "langkah_ai": [
+      {
+        "tipe": "langkah",
+        "teks": "Identifikasi data: jari-jari r = 14 cm dan π = 22/7 (karena 14 habis dibagi 7)."
+      },
+      {
+        "tipe": "rumus",
+        "teks": "Luas lingkaran = π × r × r"
+      },
+      {
+        "tipe": "coretan",
+        "teks": "L = 22/7 × 14 × 14\n  = 22 × (14/7) × 14\n  = 22 × 2 × 14"
+      },
+      {
+        "tipe": "langkah",
+        "teks": "Kalikan hasilnya: 22 × 2 = 44, lalu 44 × 14."
+      },
+      {
+        "tipe": "coretan",
+        "teks": "44 × 14 = 616"
+      },
+      {
+        "tipe": "kesimpulan",
+        "teks": "Luas lingkaran = 616 cm², jawaban D. Opsi 1.232 adalah jebakan jika memakai diameter."
+      }
+    ]
+  },
+  {
+    "id": "TKA-BIN-001",
+    "jalur": "TKA",
+    "subtes": "BIN",
+    "topik": "Kalimat Efektif",
+    "kesulitan": "sedang",
+    "soal": "Manakah kalimat yang efektif?",
+    "opsi": {
+      "A": "Para hadirin-hadirin dimohon untuk berdiri.",
+      "B": "Banyak para siswa mengikuti lomba itu.",
+      "C": "Para siswa mengikuti lomba itu dengan antusias.",
+      "D": "Mereka saling tolong-menolong satu sama lainnya.",
+      "E": "Adalah merupakan kewajiban kita menjaga lingkungan."
+    },
+    "kunci": "C",
+    "pembahasan": "Kalimat C hemat dan tidak mengandung pleonasme. Pilihan lain memakai kata berlebihan yang bermakna sama.",
+    "langkah_ai": [
+      {
+        "tipe": "langkah",
+        "teks": "Kalimat efektif = hemat kata, jelas, dan tidak mengandung unsur yang berulang makna (pleonasme)."
+      },
+      {
+        "tipe": "rumus",
+        "teks": "Cek pola umum yang salah:\n• kata jamak ganda (para + ulang)\n• banyak + para\n• saling + satu sama lain\n• adalah + merupakan"
+      },
+      {
+        "tipe": "coretan",
+        "teks": "A: para hadirin-hadirin ✗\nB: banyak para siswa ✗\nD: saling ... satu sama lain ✗\nE: adalah merupakan ✗"
+      },
+      {
+        "tipe": "langkah",
+        "teks": "Opsi C hanya memakai \"para\" sekali dan tidak ada kata yang saling menumpuk makna."
+      },
+      {
+        "tipe": "kesimpulan",
+        "teks": "Jawaban yang benar adalah C."
+      }
+    ]
+  },
+  {
+    "id": "TKA-IPA-001",
+    "jalur": "TKA",
+    "subtes": "IPA",
+    "topik": "Fotosintesis",
+    "kesulitan": "mudah",
+    "soal": "Proses pembuatan makanan oleh tumbuhan hijau dengan bantuan cahaya matahari disebut ...",
+    "opsi": {
+      "A": "Respirasi",
+      "B": "Fotosintesis",
+      "C": "Transpirasi",
+      "D": "Fermentasi",
+      "E": "Osmosis"
+    },
+    "kunci": "B",
+    "pembahasan": "Fotosintesis mengubah CO₂ dan air menjadi glukosa dan oksigen dengan bantuan cahaya dan klorofil.",
+    "langkah_ai": [
+      {
+        "tipe": "langkah",
+        "teks": "Kata kunci soal: tumbuhan hijau, membuat makanan, cahaya matahari."
+      },
+      {
+        "tipe": "rumus",
+        "teks": "Fotosintesis:\nCO₂ + H₂O --(cahaya, klorofil)--> C₆H₁₂O₆ + O₂"
+      },
+      {
+        "tipe": "langkah",
+        "teks": "Bandingkan opsi lain: respirasi memecah makanan, transpirasi adalah penguapan air, fermentasi dilakukan mikroorganisme, osmosis adalah perpindahan air."
+      },
+      {
+        "tipe": "kesimpulan",
+        "teks": "Hanya fotosintesis yang membuat makanan memakai cahaya. Jawaban B."
+      }
+    ]
+  },
+  {
+    "id": "SNBT-PK-001",
+    "jalur": "SNBT",
+    "subtes": "PK",
+    "topik": "Statistika Dasar",
+    "kesulitan": "sedang",
+    "soal": "Rata-rata dari 5 bilangan adalah 12. Jika salah satu bilangan, yaitu 20, dihapus, maka rata-rata 4 bilangan sisanya adalah ...",
+    "opsi": {
+      "A": "8",
+      "B": "9",
+      "C": "10",
+      "D": "11",
+      "E": "12"
+    },
+    "kunci": "C",
+    "pembahasan": "Jumlah awal = 5 × 12 = 60. Setelah 20 dihapus, jumlah = 40. Rata-rata = 40 ÷ 4 = 10.",
+    "langkah_ai": [
+      {
+        "tipe": "langkah",
+        "teks": "Ubah informasi rata-rata menjadi jumlah total bilangan."
+      },
+      {
+        "tipe": "rumus",
+        "teks": "Rata-rata = Jumlah ÷ Banyak data\nJumlah = Rata-rata × Banyak data"
+      },
+      {
+        "tipe": "coretan",
+        "teks": "Jumlah 5 bilangan = 12 × 5 = 60"
+      },
+      {
+        "tipe": "langkah",
+        "teks": "Hapus bilangan 20, maka jumlah tersisa dan banyak data berubah menjadi 4."
+      },
+      {
+        "tipe": "coretan",
+        "teks": "Jumlah baru = 60 − 20 = 40\nRata-rata baru = 40 ÷ 4 = 10"
+      },
+      {
+        "tipe": "kesimpulan",
+        "teks": "Rata-rata 4 bilangan sisanya adalah 10. Jawaban C."
+      }
+    ]
+  },
+  {
+    "id": "SNBT-PU-001",
+    "jalur": "SNBT",
+    "subtes": "PU",
+    "topik": "Silogisme",
+    "kesulitan": "sedang",
+    "soal": "Premis 1: Semua mahasiswa yang rajin lulus tepat waktu.\nPremis 2: Sebagian mahasiswa tidak lulus tepat waktu.\n\nKesimpulan yang PASTI benar adalah ...",
+    "opsi": {
+      "A": "Semua mahasiswa rajin.",
+      "B": "Sebagian mahasiswa tidak rajin.",
+      "C": "Tidak ada mahasiswa yang rajin.",
+      "D": "Sebagian mahasiswa rajin tidak lulus tepat waktu.",
+      "E": "Semua mahasiswa tidak lulus tepat waktu."
+    },
+    "kunci": "B",
+    "pembahasan": "Dari P1, kontraposisinya: yang tidak lulus tepat waktu pasti tidak rajin. P2 menyatakan ada yang tidak lulus tepat waktu, maka ada mahasiswa yang tidak rajin.",
+    "langkah_ai": [
+      {
+        "tipe": "langkah",
+        "teks": "Ubah premis ke bentuk logika: P1 berbentuk \"jika rajin maka lulus tepat waktu\"."
+      },
+      {
+        "tipe": "rumus",
+        "teks": "Kontraposisi:\n(p → q) ≡ (¬q → ¬p)\nJika tidak lulus tepat waktu, maka tidak rajin."
+      },
+      {
+        "tipe": "langkah",
+        "teks": "P2 menyebut ada mahasiswa yang tidak lulus tepat waktu. Orang-orang ini otomatis tidak rajin."
+      },
+      {
+        "tipe": "coretan",
+        "teks": "ada mhs ¬lulus tepat waktu\n⟹ ada mhs ¬rajin"
+      },
+      {
+        "tipe": "langkah",
+        "teks": "Opsi D salah karena P1 justru menjamin yang rajin pasti lulus tepat waktu."
+      },
+      {
+        "tipe": "kesimpulan",
+        "teks": "Kesimpulan yang pasti benar: sebagian mahasiswa tidak rajin. Jawaban B."
+      }
+    ]
+  },
+  {
+    "id": "SNBT-PU-002",
+    "jalur": "SNBT",
+    "subtes": "PU",
+    "topik": "Pola Bilangan",
+    "kesulitan": "mudah",
+    "soal": "Perhatikan pola bilangan berikut: 2, 6, 12, 20, 30, ...\nBilangan berikutnya adalah ...",
+    "opsi": {
+      "A": "36",
+      "B": "40",
+      "C": "42",
+      "D": "44",
+      "E": "48"
+    },
+    "kunci": "C",
+    "pembahasan": "Selisih antar suku: 4, 6, 8, 10, sehingga selisih berikutnya 12. Suku berikutnya 30 + 12 = 42.",
+    "langkah_ai": [
+      {
+        "tipe": "langkah",
+        "teks": "Hitung selisih antara dua suku yang berurutan."
+      },
+      {
+        "tipe": "coretan",
+        "teks": "6 − 2 = 4\n12 − 6 = 6\n20 − 12 = 8\n30 − 20 = 10"
+      },
+      {
+        "tipe": "rumus",
+        "teks": "Selisihnya naik 2 setiap langkah: 4, 6, 8, 10, ...\nPola lain: n × (n + 1)"
+      },
+      {
+        "tipe": "langkah",
+        "teks": "Selisih berikutnya adalah 12. Tambahkan ke suku terakhir."
+      },
+      {
+        "tipe": "coretan",
+        "teks": "30 + 12 = 42\n(cek: 6 × 7 = 42 ✓)"
+      },
+      {
+        "tipe": "kesimpulan",
+        "teks": "Bilangan berikutnya adalah 42. Jawaban C."
+      }
+    ]
+  },
+  {
+    "id": "SNBT-LBI-001",
+    "jalur": "SNBT",
+    "subtes": "LBI",
+    "topik": "Gagasan Utama",
+    "kesulitan": "mudah",
+    "soal": "Bacalah paragraf berikut.\n\n\"Sampah plastik yang terbuang ke laut terurai menjadi mikroplastik. Partikel sangat kecil ini dimakan oleh ikan, lalu akhirnya masuk ke tubuh manusia melalui rantai makanan.\"\n\nGagasan utama paragraf tersebut adalah ...",
+    "opsi": {
+      "A": "Ikan laut semakin sulit ditangkap nelayan.",
+      "B": "Plastik adalah bahan yang tidak bisa terurai.",
+      "C": "Sampah plastik di laut dapat berdampak ke manusia lewat mikroplastik dalam rantai makanan.",
+      "D": "Manusia sebaiknya berhenti mengonsumsi ikan laut.",
+      "E": "Laut Indonesia adalah yang paling tercemar di dunia."
+    },
+    "kunci": "C",
+    "pembahasan": "Paragraf menjelaskan alur: sampah plastik → mikroplastik → dimakan ikan → masuk ke manusia. Itulah gagasan utamanya.",
+    "langkah_ai": [
+      {
+        "tipe": "langkah",
+        "teks": "Gagasan utama adalah inti yang mencakup seluruh isi paragraf, bukan detail kecil."
+      },
+      {
+        "tipe": "coretan",
+        "teks": "plastik → laut → mikroplastik\n→ dimakan ikan → manusia"
+      },
+      {
+        "tipe": "langkah",
+        "teks": "Periksa opsi: A, D, dan E tidak disebutkan. B menyentuh plastik tetapi tidak membahas alur dampaknya."
+      },
+      {
+        "tipe": "rumus",
+        "teks": "Tips: opsi yang benar biasanya merangkum hubungan sebab-akibat dalam teks, bukan opini tambahan."
+      },
+      {
+        "tipe": "kesimpulan",
+        "teks": "Opsi C paling mewakili seluruh paragraf. Jawaban C."
+      }
+    ]
+  },
+  {
+    "id": "CPNS-TWK-001",
+    "jalur": "CPNS",
+    "subtes": "TWK",
+    "topik": "UUD 1945",
+    "kesulitan": "mudah",
+    "soal": "Lembaga negara yang berwenang mengubah dan menetapkan Undang-Undang Dasar Negara Republik Indonesia Tahun 1945 adalah ...",
+    "opsi": {
+      "A": "DPR",
+      "B": "DPD",
+      "C": "MPR",
+      "D": "Presiden",
+      "E": "Mahkamah Agung"
+    },
+    "kunci": "C",
+    "pembahasan": "Pasal 3 UUD 1945: MPR berwenang mengubah dan menetapkan UUD.",
+    "langkah_ai": [
+      {
+        "tipe": "langkah",
+        "teks": "Soal menanyakan lembaga yang berwenang mengubah dan menetapkan UUD 1945."
+      },
+      {
+        "tipe": "rumus",
+        "teks": "UUD 1945 Pasal 3 ayat (1):\nMPR berwenang mengubah dan menetapkan Undang-Undang Dasar."
+      },
+      {
+        "tipe": "langkah",
+        "teks": "DPR membuat UU bersama Presiden, DPD mewakili daerah, dan MA adalah lembaga peradilan."
+      },
+      {
+        "tipe": "kesimpulan",
+        "teks": "Jawaban yang benar adalah C, yaitu MPR."
+      }
+    ]
+  },
+  {
+    "id": "CPNS-TIU-001",
+    "jalur": "CPNS",
+    "subtes": "TIU",
+    "topik": "Deret Bilangan",
+    "kesulitan": "sedang",
+    "soal": "Tentukan bilangan berikutnya dari deret: 3, 5, 9, 17, 33, ...",
+    "opsi": {
+      "A": "49",
+      "B": "57",
+      "C": "63",
+      "D": "65",
+      "E": "67"
+    },
+    "kunci": "D",
+    "pembahasan": "Selisih antar suku: 2, 4, 8, 16, sehingga selisih berikutnya 32. Maka 33 + 32 = 65.",
+    "langkah_ai": [
+      {
+        "tipe": "langkah",
+        "teks": "Cari selisih antar suku yang berurutan."
+      },
+      {
+        "tipe": "coretan",
+        "teks": "5 − 3 = 2\n9 − 5 = 4\n17 − 9 = 8\n33 − 17 = 16"
+      },
+      {
+        "tipe": "rumus",
+        "teks": "Selisih berpola kelipatan 2: 2, 4, 8, 16, 32, ...\nAtau suku ke-n = 2ⁿ + 1"
+      },
+      {
+        "tipe": "coretan",
+        "teks": "33 + 32 = 65\n(cek: 2⁶ + 1 = 65 ✓)"
+      },
+      {
+        "tipe": "kesimpulan",
+        "teks": "Bilangan berikutnya adalah 65. Jawaban D."
+      }
+    ]
+  },
+  {
+    "id": "CPNS-TIU-002",
+    "jalur": "CPNS",
+    "subtes": "TIU",
+    "topik": "Perbandingan",
+    "kesulitan": "sedang",
+    "soal": "Perbandingan umur Ani dan Budi adalah 3 : 5. Jika jumlah umur mereka 48 tahun, maka umur Budi adalah ... tahun.",
+    "opsi": {
+      "A": "18",
+      "B": "20",
+      "C": "24",
+      "D": "28",
+      "E": "30"
+    },
+    "kunci": "E",
+    "pembahasan": "Total bagian = 3 + 5 = 8. Satu bagian = 48 ÷ 8 = 6. Umur Budi = 5 × 6 = 30 tahun.",
+    "langkah_ai": [
+      {
+        "tipe": "langkah",
+        "teks": "Perbandingan 3 : 5 artinya umur dibagi menjadi 3 bagian dan 5 bagian yang sama besar."
+      },
+      {
+        "tipe": "coretan",
+        "teks": "Total bagian = 3 + 5 = 8"
+      },
+      {
+        "tipe": "rumus",
+        "teks": "Nilai 1 bagian = Total ÷ Jumlah bagian"
+      },
+      {
+        "tipe": "coretan",
+        "teks": "1 bagian = 48 ÷ 8 = 6\nBudi = 5 × 6 = 30\nAni  = 3 × 6 = 18  (18 + 30 = 48 ✓)"
+      },
+      {
+        "tipe": "kesimpulan",
+        "teks": "Umur Budi adalah 30 tahun. Jawaban E."
+      }
+    ]
+  },
+  {
+    "id": "CPNS-TKP-001",
+    "jalur": "CPNS",
+    "subtes": "TKP",
+    "topik": "Profesionalisme",
+    "kesulitan": "sedang",
+    "soal": "Atasan meminta Anda menyelesaikan laporan hari ini. Namun, rekan satu tim tiba-tiba meminta bantuan mendesak. Sikap Anda adalah ...",
+    "opsi": {
+      "A": "Menolak karena tugas sendiri lebih penting.",
+      "B": "Membantu rekan terlebih dahulu dan mengerjakan laporan lembur tanpa memberi tahu atasan.",
+      "C": "Mengomunikasikan situasi kepada atasan dan rekan, mengatur prioritas, lalu membantu setelah laporan selesai atau mencari solusi bersama.",
+      "D": "Mengabaikan permintaan rekan agar tidak terganggu.",
+      "E": "Menyerahkan laporan kepada orang lain agar bisa membantu rekan."
+    },
+    "kunci": "C",
+    "skor_opsi": {
+      "A": 2,
+      "B": 3,
+      "C": 5,
+      "D": 1,
+      "E": 2
+    },
+    "pembahasan": "Di TKP, jawaban terbaik menunjukkan komunikasi, kerja sama tim, dan tanggung jawab. Setiap opsi punya bobot skor 1–5; opsi C bernilai tertinggi (5).",
+    "langkah_ai": [
+      {
+        "tipe": "langkah",
+        "teks": "TKP menilai sikap. Cari opsi yang menyeimbangkan tanggung jawab pada tugas dan kerja sama tim."
+      },
+      {
+        "tipe": "rumus",
+        "teks": "Pola jawaban skor tertinggi: komunikatif + kolaboratif + bertanggung jawab + solutif."
+      },
+      {
+        "tipe": "coretan",
+        "teks": "A: egois (2)\nB: tidak transparan (3)\nD: tidak peduli (1)\nE: melempar tanggung jawab (2)\nC: komunikasi + prioritas + solusi (5)"
+      },
+      {
+        "tipe": "kesimpulan",
+        "teks": "Opsi C paling mencerminkan pegawai profesional dan bernilai 5 poin."
+      }
+    ]
+  },
+  {
+    "id": "SNBT-PPU-001",
+    "jalur": "SNBT",
+    "subtes": "PPU",
+    "topik": "Ejaan Kata Baku",
+    "kesulitan": "mudah",
+    "soal": "Kata yang penulisannya baku adalah ...",
+    "opsi": {
+      "A": "analisa",
+      "B": "apotik",
+      "C": "apotek",
+      "D": "nasehat",
+      "E": "resiko"
+    },
+    "kunci": "C",
+    "pembahasan": "Bentuk baku menurut KBBI: analisis, apotek, nasihat, risiko. Dari pilihan yang ada, hanya apotek yang baku.",
+    "langkah_ai": [
+      {
+        "tipe": "langkah",
+        "teks": "Soal meminta kata baku, jadi bandingkan setiap opsi dengan bentuk di KBBI."
+      },
+      {
+        "tipe": "coretan",
+        "teks": "analisa → analisis ✗\napotik → apotek ✓\nnasehat → nasihat ✗\nresiko → risiko ✗"
+      },
+      {
+        "tipe": "kesimpulan",
+        "teks": "Hanya \"apotek\" yang sudah baku. Jawaban C."
+      }
+    ]
+  },
+  {
+    "id": "SNBT-PPU-002",
+    "jalur": "SNBT",
+    "subtes": "PPU",
+    "topik": "Antonim",
+    "kesulitan": "mudah",
+    "soal": "Antonim kata \"transparan\" adalah ...",
+    "opsi": {
+      "A": "jernih",
+      "B": "bening",
+      "C": "buram",
+      "D": "tembus",
+      "E": "terang"
+    },
+    "kunci": "C",
+    "pembahasan": "Transparan berarti tembus pandang; lawan katanya adalah buram (tidak tembus pandang).",
+    "langkah_ai": [
+      {
+        "tipe": "langkah",
+        "teks": "Antonim = lawan kata. Transparan artinya tembus pandang."
+      },
+      {
+        "tipe": "coretan",
+        "teks": "jernih ≈ transparan\nbening ≈ transparan\ntembus ≈ transparan\nterang ≠ lawan\nburam = tidak tembus pandang"
+      },
+      {
+        "tipe": "kesimpulan",
+        "teks": "Lawan kata transparan adalah buram. Jawaban C."
+      }
+    ]
+  },
+  {
+    "id": "SNBT-PBM-001",
+    "jalur": "SNBT",
+    "subtes": "PBM",
+    "topik": "Huruf Kapital",
+    "kesulitan": "sedang",
+    "soal": "Kalimat yang menggunakan huruf kapital dengan benar adalah ...",
+    "opsi": {
+      "A": "Adik membeli Buku cerita di toko.",
+      "B": "Ayah bekerja di kantor Pajak.",
+      "C": "Rapat dimulai pada hari senin pagi.",
+      "D": "Dia sedang belajar bahasa Inggris di rumah.",
+      "E": "Kami akan berlibur bulan Agustus ke bali."
+    },
+    "kunci": "D",
+    "pembahasan": "Nama bahasa, bulan, hari, dan nama geografi diawali huruf kapital, tetapi kata umum tidak. Hanya kalimat D yang seluruhnya benar.",
+    "langkah_ai": [
+      {
+        "tipe": "langkah",
+        "teks": "Periksa tiap kalimat: nama hari, bulan, bahasa, dan tempat harus berhuruf kapital; kata umum tidak."
+      },
+      {
+        "tipe": "coretan",
+        "teks": "A: Buku → buku ✗\nB: Pajak → pajak ✗\nC: senin → Senin ✗\nE: bali → Bali ✗\nD: bahasa Inggris ✓"
+      },
+      {
+        "tipe": "kesimpulan",
+        "teks": "Jawaban yang benar adalah D."
+      }
+    ]
+  },
+  {
+    "id": "SNBT-PBM-002",
+    "jalur": "SNBT",
+    "subtes": "PBM",
+    "topik": "Kata Penghubung",
+    "kesulitan": "mudah",
+    "soal": "Dia rajin belajar setiap hari, ... nilainya selalu bagus.\nKata penghubung yang tepat untuk melengkapi kalimat tersebut adalah ...",
+    "opsi": {
+      "A": "sehingga",
+      "B": "tetapi",
+      "C": "namun",
+      "D": "meskipun",
+      "E": "atau"
+    },
+    "kunci": "A",
+    "pembahasan": "Hubungan antarbagian adalah sebab-akibat (rajin belajar → nilai bagus), sehingga penghubung yang tepat adalah \"sehingga\".",
+    "langkah_ai": [
+      {
+        "tipe": "langkah",
+        "teks": "Tentukan hubungan makna antara dua bagian kalimat."
+      },
+      {
+        "tipe": "coretan",
+        "teks": "rajin belajar → nilai bagus\n= hubungan sebab-akibat"
+      },
+      {
+        "tipe": "langkah",
+        "teks": "Tetapi, namun, dan meskipun menyatakan pertentangan; atau menyatakan pilihan."
+      },
+      {
+        "tipe": "kesimpulan",
+        "teks": "Penghubung sebab-akibat yang tepat: sehingga. Jawaban A."
+      }
+    ]
+  },
+  {
+    "id": "SNBT-LBE-001",
+    "jalur": "SNBT",
+    "subtes": "LBE",
+    "topik": "Main Idea",
+    "kesulitan": "mudah",
+    "soal": "Read the passage.\n\n\"Regular exercise improves physical health and also helps reduce stress. Many people find that a short walk after work makes them feel calmer.\"\n\nWhat is the main idea of the passage?",
+    "opsi": {
+      "A": "Walking is the only good form of exercise.",
+      "B": "Exercise benefits both the body and the mind.",
+      "C": "People should walk to work every day.",
+      "D": "Stress is mainly caused by work.",
+      "E": "Short walks are dangerous after work."
+    },
+    "kunci": "B",
+    "pembahasan": "Paragraf menyebut manfaat olahraga untuk kesehatan fisik dan pengurangan stres, jadi gagasan utamanya manfaat bagi tubuh dan pikiran.",
+    "langkah_ai": [
+      {
+        "tipe": "langkah",
+        "teks": "Cari ide yang mencakup seluruh paragraf, bukan detail kecilnya."
+      },
+      {
+        "tipe": "coretan",
+        "teks": "exercise → physical health ✓\nexercise → less stress ✓\nwalk → calmer (contoh)"
+      },
+      {
+        "tipe": "kesimpulan",
+        "teks": "Opsi B merangkum kedua manfaat. Jawaban B."
+      }
+    ]
+  },
+  {
+    "id": "SNBT-LBE-002",
+    "jalur": "SNBT",
+    "subtes": "LBE",
+    "topik": "Vocabulary in Context",
+    "kesulitan": "mudah",
+    "soal": "Read the passage.\n\n\"Regular exercise improves physical health and also helps reduce stress.\"\n\nThe word \"reduce\" is closest in meaning to ...",
+    "opsi": {
+      "A": "increase",
+      "B": "lessen",
+      "C": "create",
+      "D": "ignore",
+      "E": "repeat"
+    },
+    "kunci": "B",
+    "pembahasan": "Reduce berarti mengurangi; sinonim terdekat adalah lessen.",
+    "langkah_ai": [
+      {
+        "tipe": "langkah",
+        "teks": "Reduce = membuat sesuatu menjadi lebih sedikit atau lebih kecil."
+      },
+      {
+        "tipe": "coretan",
+        "teks": "increase = menambah ✗\nlessen = mengurangi ✓\ncreate = membuat ✗"
+      },
+      {
+        "tipe": "kesimpulan",
+        "teks": "Jawaban B, lessen."
+      }
+    ]
+  },
+  {
+    "id": "SNBT-PM-001",
+    "jalur": "SNBT",
+    "subtes": "PM",
+    "topik": "Aritmetika Sosial",
+    "kesulitan": "mudah",
+    "soal": "Sebuah toko memberi diskon 20% untuk barang seharga Rp150.000. Harga barang setelah diskon adalah ...",
+    "opsi": {
+      "A": "Rp100.000",
+      "B": "Rp110.000",
+      "C": "Rp120.000",
+      "D": "Rp125.000",
+      "E": "Rp130.000"
+    },
+    "kunci": "C",
+    "pembahasan": "Diskon = 20% × 150.000 = 30.000. Harga akhir = 150.000 − 30.000 = 120.000.",
+    "langkah_ai": [
+      {
+        "tipe": "rumus",
+        "teks": "Harga akhir = harga awal − (diskon% × harga awal)"
+      },
+      {
+        "tipe": "coretan",
+        "teks": "20% × 150.000 = 30.000\n150.000 − 30.000 = 120.000"
+      },
+      {
+        "tipe": "kesimpulan",
+        "teks": "Harga setelah diskon Rp120.000. Jawaban C."
+      }
+    ]
+  },
+  {
+    "id": "SNBT-PM-002",
+    "jalur": "SNBT",
+    "subtes": "PM",
+    "topik": "Pekerjaan Bersama",
+    "kesulitan": "sedang",
+    "soal": "Pak Budi dapat mengecat pagar dalam 6 jam, sedangkan Pak Candra dalam 3 jam. Jika keduanya bekerja bersama, pagar selesai dicat dalam ... jam.",
+    "opsi": {
+      "A": "1",
+      "B": "1,5",
+      "C": "2",
+      "D": "2,5",
+      "E": "4,5"
+    },
+    "kunci": "C",
+    "pembahasan": "Laju gabungan = 1/6 + 1/3 = 1/2 pagar per jam, sehingga waktunya 2 jam.",
+    "langkah_ai": [
+      {
+        "tipe": "rumus",
+        "teks": "Laju = 1 ÷ waktu. Laju gabungan = jumlah laju masing-masing."
+      },
+      {
+        "tipe": "coretan",
+        "teks": "Budi = 1/6 per jam\nCandra = 1/3 = 2/6 per jam\nGabungan = 3/6 = 1/2 per jam"
+      },
+      {
+        "tipe": "langkah",
+        "teks": "Waktu = 1 ÷ (1/2) = 2 jam."
+      },
+      {
+        "tipe": "kesimpulan",
+        "teks": "Pagar selesai dalam 2 jam. Jawaban C."
+      }
+    ]
+  },
+  {
+    "id": "CPNS-TWK-002",
+    "jalur": "CPNS",
+    "subtes": "TWK",
+    "topik": "Pancasila",
+    "kesulitan": "mudah",
+    "soal": "Sila ketiga Pancasila berbunyi ...",
+    "opsi": {
+      "A": "Ketuhanan Yang Maha Esa",
+      "B": "Kemanusiaan yang adil dan beradab",
+      "C": "Persatuan Indonesia",
+      "D": "Kerakyatan yang dipimpin oleh hikmat kebijaksanaan dalam permusyawaratan/perwakilan",
+      "E": "Keadilan sosial bagi seluruh rakyat Indonesia"
+    },
+    "kunci": "C",
+    "pembahasan": "Urutan sila: 1 Ketuhanan, 2 Kemanusiaan, 3 Persatuan Indonesia, 4 Kerakyatan, 5 Keadilan sosial.",
+    "langkah_ai": [
+      {
+        "tipe": "rumus",
+        "teks": "Urutan sila Pancasila: 1 Ketuhanan, 2 Kemanusiaan, 3 Persatuan, 4 Kerakyatan, 5 Keadilan."
+      },
+      {
+        "tipe": "kesimpulan",
+        "teks": "Sila ketiga adalah Persatuan Indonesia. Jawaban C."
+      }
+    ]
+  },
+  {
+    "id": "CPNS-TWK-003",
+    "jalur": "CPNS",
+    "subtes": "TWK",
+    "topik": "Sejarah Nasional",
+    "kesulitan": "mudah",
+    "soal": "Sumpah Pemuda diikrarkan pada tahun ...",
+    "opsi": {
+      "A": "1908",
+      "B": "1928",
+      "C": "1945",
+      "D": "1949",
+      "E": "1966"
+    },
+    "kunci": "B",
+    "pembahasan": "Sumpah Pemuda diikrarkan pada Kongres Pemuda II, 28 Oktober 1928.",
+    "langkah_ai": [
+      {
+        "tipe": "langkah",
+        "teks": "Ingat tonggak sejarah: 1908 Budi Utomo, 1928 Sumpah Pemuda, 1945 Proklamasi."
+      },
+      {
+        "tipe": "kesimpulan",
+        "teks": "Sumpah Pemuda terjadi pada 1928. Jawaban B."
+      }
+    ]
+  },
+  {
+    "id": "CPNS-TKP-002",
+    "jalur": "CPNS",
+    "subtes": "TKP",
+    "topik": "Integritas",
+    "kesulitan": "sedang",
+    "soal": "Anda menemukan kesalahan data pada laporan yang sudah dikirim rekan satu tim. Sikap Anda adalah ...",
+    "opsi": {
+      "A": "Membiarkannya karena itu bukan tugas Anda.",
+      "B": "Memberi tahu rekan secara langsung dan membantu memperbaikinya.",
+      "C": "Melaporkannya kepada atasan tanpa memberi tahu rekan.",
+      "D": "Memperbaikinya sendiri tanpa memberi tahu siapa pun.",
+      "E": "Membicarakan kesalahan itu dengan rekan-rekan lain."
+    },
+    "kunci": "B",
+    "skor_opsi": {
+      "A": 1,
+      "B": 5,
+      "C": 3,
+      "D": 4,
+      "E": 2
+    },
+    "pembahasan": "Jawaban terbaik menunjukkan komunikasi langsung, kerja sama, dan tanggung jawab bersama.",
+    "langkah_ai": [
+      {
+        "tipe": "langkah",
+        "teks": "TKP menilai sikap: pilih respons yang jujur, kolaboratif, dan menyelesaikan masalah."
+      },
+      {
+        "tipe": "coretan",
+        "teks": "A: abai (1)\nB: komunikasi + bantu (5)\nC: tidak konfirmasi ke rekan (3)\nD: tidak transparan (4)\nE: bergosip (2)"
+      },
+      {
+        "tipe": "kesimpulan",
+        "teks": "Opsi B paling baik, bernilai 5."
+      }
+    ]
+  },
+  {
+    "id": "CPNS-TKP-003",
+    "jalur": "CPNS",
+    "subtes": "TKP",
+    "topik": "Pelayanan Publik",
+    "kesulitan": "sedang",
+    "soal": "Seorang warga marah karena antrean layanan terlalu lama. Sikap Anda adalah ...",
+    "opsi": {
+      "A": "Meminta warga bersabar tanpa menanggapi keluhannya.",
+      "B": "Mendengarkan, meminta maaf, menjelaskan prosedur, dan menawarkan solusi.",
+      "C": "Membalas dengan nada tinggi agar warga tenang.",
+      "D": "Mengarahkan warga ke petugas lain tanpa penjelasan.",
+      "E": "Menjelaskan prosedur saja tanpa menanggapi keluhan."
+    },
+    "kunci": "B",
+    "skor_opsi": {
+      "A": 2,
+      "B": 5,
+      "C": 1,
+      "D": 2,
+      "E": 3
+    },
+    "pembahasan": "Pelayan publik yang baik empatik, informatif, dan solutif.",
+    "langkah_ai": [
+      {
+        "tipe": "langkah",
+        "teks": "Cari respons yang empatik, informatif, dan menawarkan solusi."
+      },
+      {
+        "tipe": "coretan",
+        "teks": "A: tidak peduli (2)\nB: empati + solusi (5)\nC: emosional (1)\nD: lempar tanggung jawab (2)\nE: kurang empati (3)"
+      },
+      {
+        "tipe": "kesimpulan",
+        "teks": "Opsi B bernilai 5."
+      }
+    ]
+  }
+]
