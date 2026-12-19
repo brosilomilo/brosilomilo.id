@@ -14,6 +14,6 @@ window.FIREBASE_REGION = "asia-southeast2"; // harus sama dengan region di funct
 /* App Check (anti-penyalahgunaan Tanya AI). Isi site key reCAPTCHA v3 dari Console > App Check, lalu
    ubah WAJIB_APP_CHECK = true di functions/index.js dan deploy ulang functions. Kosong = nonaktif. */
 window.APPCHECK_SITE_KEY = "";
-/* Alamat Tanya AI (Cloudflare Worker), diisi setelah deploy worker. Contoh: "https://brosilomilo-ai.namamu.workers.dev"
+/* Alamat Tanya AI (Vercel Function: api/tanya.js)
    Kosong = pakai Firebase Cloud Function (butuh paket Blaze). */
-window.AI_ENDPOINT = "https://brosilomilo-ai.brosilomilo.workers.dev";
+window.AI_ENDPOINT = "https://brosilomiloid.vercel.app/api/tanya";
