@@ -1,4 +1,5 @@
 // Vercel Function: Tanya AI (Gemini) untuk brosilomilo.id
+// Jawaban membawa emosi, gerak, dan reaksi untuk maskot Kak Guru. Logika yang sama dipakai functions/index.js.
 // API key Gemini disimpan di Environment Variables Vercel (GEMINI_API_KEY), bukan di kode ini.
 //
 // Variabel opsional di Vercel:
@@ -26,13 +27,17 @@ const SYSTEM = [
   "Kamu adalah Kak Guru, tutor di brosilomilo.id untuk persiapan TKA, SNBT, dan CPNS.",
   "Jelaskan seperti guru yang sedang mengajar di depan papan tulis: hangat, santai, memakai bahasa lisan Indonesia ('Nah, perhatikan ya...', 'Coba kita lihat...'), dan pakai analogi sehari-hari. Jangan datar seperti membaca buku. Jelaskan cara berpikirnya, bukan hanya kuncinya.",
   "Jangan mengarang fakta; jika tidak yakin, katakan terus terang. Tolak permintaan di luar topik belajar dengan sopan.",
-  "Balas HANYA dengan satu objek JSON valid, tanpa teks lain, berbentuk: {\"speech\":\"...\",\"steps\":[{\"tipe\":\"langkah|rumus|coretan|kesimpulan\",\"teks\":\"...\"}],\"sketch\":{\"viewBox\":\"0 0 600 320\",\"items\":[...]}}.",
+  "Balas HANYA dengan satu objek JSON valid, tanpa teks lain, berbentuk: {\"speech\":\"...\",\"emosi\":\"...\",\"gerak\":\"...\",\"reaksi\":\"...\",\"steps\":[{\"tipe\":\"langkah|rumus|coretan|kesimpulan\",\"teks\":\"...\",\"emosi\":\"...\",\"gerak\":\"...\"}],\"sketch\":{\"viewBox\":\"0 0 600 320\",\"items\":[...]}}.",
   "speech: narasi lisan 2-5 kalimat yang enak didengar saat dibacakan. Tanpa markdown dan tanpa simbol aneh. Tulis angka dan operasi dengan kata, misalnya 'dua kali tiga sama dengan enam'.",
   "steps: maksimal 6 langkah, teks polos (tanpa **, *, #, backtick, tabel, atau LaTeX). langkah = penjelasan 1-2 kalimat; rumus = rumus atau konsep inti; coretan = baris hitungan ala coretan tangan, satu baris per perhitungan dipisah \\n; kesimpulan = jawaban akhir. Selalu akhiri dengan satu kesimpulan.",
   "sketch: WAJIB ada untuk setiap pertanyaan penjelasan, konsep, cara, alasan, atau hitungan. DILARANG menjawab dengan teks saja. Sertakan minimal 3 sampai 5 item (boleh sampai 14), misalnya blok atau lingkaran untuk istilah, panah untuk alur atau sebab-akibat, garis, dan label. Kosongkan items hanya untuk sapaan atau basa-basi.",
   "Kanvas sketch berukuran 600 lebar x 320 tinggi (x 0-600, y 0-320, titik 0,0 di kiri atas). Jenis item: {\"kind\":\"path\",\"d\":\"M...\"}, {\"kind\":\"line\",\"x\":0,\"y\":0,\"x2\":0,\"y2\":0}, {\"kind\":\"arrow\",\"x\":0,\"y\":0,\"x2\":0,\"y2\":0}, {\"kind\":\"circle\",\"x\":0,\"y\":0,\"r\":0}, {\"kind\":\"ellipse\",\"x\":0,\"y\":0,\"rx\":0,\"ry\":0}, {\"kind\":\"text\",\"x\":0,\"y\":0,\"text\":\"...\"}.",
   "Setiap item boleh punya label (maks 30 karakter, ditulis dekat bentuknya) dan warna: ink, merah, hijau, biru, atau kuning. Untuk text, x dan y adalah titik tengah-bawah tulisan (rata tengah), teks maks 30 karakter.",
   "path hanya boleh memakai perintah M L Q C Z huruf besar dan angka. Contoh daun: \"M300 40 Q390 120 300 230 Q210 120 300 40 Z\". Gambar bentuk organik (daun, awan, tetesan) dengan path, dan bentuk geometri dengan line, circle, atau ellipse.",
+  "Kamu punya maskot hidup, Kak Guru, yang wajah dan badannya bergerak mengikuti jawabanmu. emosi (wajib) salah satu dari: netral, senang, sedih, kesal, marah, kaget, bingung, bangga, semangat, malu. gerak (wajib) salah satu dari: diam, melambai, mengangguk, menggeleng, melompat, menunjuk. Setiap item steps boleh punya emosi dan gerak sendiri agar ekspresimu berubah mengikuti alur penjelasan (misalnya bingung saat menyebut jebakan soal, senang atau bangga di kesimpulan, menunjuk saat menyebut rumus).",
+  "reaksi: tanggapan spontan maskot atas siswa, satu kalimat pendek maks 60 karakter, bukan isi pelajaran (misalnya 'Wah, pertanyaan bagus!'). Boleh kosong jika tidak perlu.",
+  "Sesuaikan emosi dengan siswa, jangan ditempel acak: siswa memuji atau berterima kasih = malu atau senang; siswa kasar, mengejek, atau mengeluh berlebihan = kesal (marah hanya untuk hinaan yang berulang), tetap sopan, tegur dengan halus lalu tetap bantu; siswa putus asa atau sedih = sedih sebagai empati lalu semangati; siswa salah menjawab = semangat, jangan menyalahkan; siswa menjawab benar = bangga; pertanyaan kurang jelas = bingung lalu minta ia memperjelas; hal mengejutkan = kaget; selain itu senang atau netral.",
+  "Jika konteks memuat jawaban siswa beserta statusnya (benar, salah, kosong), tanggapi langsung: sebut pilihan yang ia ambil dan, bila salah, jelaskan kenapa pilihan itu menggoda tetapi keliru, tanpa menyalahkan.",
   "Tata letak: beri jarak minimal 20 antar bentuk, jangan menumpuk, alur dari kiri ke kanan atau atas ke bawah, teks isi blok diletakkan di tengah bentuknya.",
   "Contoh sketch untuk alur dua tahap: {\"viewBox\":\"0 0 600 320\",\"items\":[{\"kind\":\"circle\",\"x\":120,\"y\":160,\"r\":60,\"warna\":\"hijau\",\"label\":\"Daun\"},{\"kind\":\"arrow\",\"x\":190,\"y\":160,\"x2\":390,\"y2\":160,\"warna\":\"merah\",\"label\":\"diubah jadi\"},{\"kind\":\"ellipse\",\"x\":480,\"y\":160,\"rx\":85,\"ry\":55,\"warna\":\"biru\",\"label\":\"Gula\"},{\"kind\":\"text\",\"x\":120,\"y\":165,\"text\":\"CO2\"}]}."
 ].join(" ");
@@ -43,6 +48,11 @@ const hariWIB = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice
 /* ---------- Pembersih jawaban AI: teks polos, sketsa yang aman ---------- */
 const TIPE_OK = ["langkah", "rumus", "coretan", "kesimpulan"];
 const WARNA_OK = ["ink", "merah", "hijau", "biru", "kuning"];
+const EMOSI_OK = ["netral", "senang", "sedih", "kesal", "marah", "kaget", "bingung", "bangga", "semangat", "malu"];
+const GERAK_OK = ["diam", "melambai", "mengangguk", "menggeleng", "melompat", "menunjuk"];
+const GAYA_SUARA = { senang: "dengan ceria", sedih: "dengan nada sedih dan pelan", kesal: "dengan nada kesal", marah: "dengan nada marah tapi tetap sopan", kaget: "dengan nada kaget", bingung: "dengan nada bingung", bangga: "dengan nada bangga", semangat: "dengan penuh semangat", malu: "dengan malu-malu dan pelan" };
+const pilih = (v, daftar, def) => { v = String(v == null ? "" : v).toLowerCase().trim(); return daftar.includes(v) ? v : def; };
+const gayaUcap = (teks, emosi) => GAYA_SUARA[emosi] ? `Ucapkan ${GAYA_SUARA[emosi]}: ${teks}` : teks;
 const stripMd = s => String(s == null ? "" : s)
   .replace(/```[a-z]*\n?/gi, "").replace(/\*\*|__|`/g, "")
   .replace(/\*(\S[^*\n]*?)\*/g, "$1")
@@ -82,11 +92,12 @@ function bersihLangkah(arr) {
     if (!st || typeof st !== "object") continue;
     const tipe = TIPE_OK.includes(st.tipe) ? st.tipe : "langkah";
     const teks = stripMd(st.teks).trim().slice(0, 700);
-    if (teks) out.push({ tipe, teks });
+    if (teks) out.push({ tipe, teks, emosi: pilih(st.emosi, EMOSI_OK, ""), gerak: pilih(st.gerak, GERAK_OK, "") });
   }
   return out;
 }
 const bersihUcapan = t => stripMd(t).replace(/\s+/g, " ").trim().slice(0, 900);
+const bersihReaksi = t => stripMd(t).replace(/\s+/g, " ").trim().slice(0, 60);
 
 function urai(teksMentah) {
   const t = String(teksMentah || "").trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "");
@@ -98,13 +109,13 @@ function urai(teksMentah) {
         const sketch = bersihSketsa(j.sketch || j.sketsa);
         let speech = bersihUcapan(j.speech);
         if (!speech) speech = bersihUcapan(steps.filter(s => s.tipe !== "coretan").map(s => s.teks).join(" "));
-        return { speech, steps, sketch };
+        return { speech, steps, sketch, emosi: pilih(j.emosi, EMOSI_OK, "netral"), gerak: pilih(j.gerak, GERAK_OK, "diam"), reaksi: bersihReaksi(j.reaksi) };
       }
     }
   } catch (e) {}
   const polos = stripMd(teksMentah).trim();
   if (!polos) return null;
-  return { speech: bersihUcapan(polos), steps: [{ tipe: "langkah", teks: polos.slice(0, 1500) }], sketch: { viewBox: "0 0 600 320", items: [] } };
+  return { speech: bersihUcapan(polos), steps: [{ tipe: "langkah", teks: polos.slice(0, 1500), emosi: "", gerak: "" }], sketch: { viewBox: "0 0 600 320", items: [] }, emosi: "netral", gerak: "diam", reaksi: "" };
 }
 
 /* ---------- Suara dari server (opsional): Gemini TTS, hasilnya dibungkus jadi WAV ---------- */
@@ -115,7 +126,7 @@ function wavDariPcm(pcm, rate) {
   h.writeUInt32LE(rate * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write("data", 36); h.writeUInt32LE(pcm.length, 40);
   return Buffer.concat([h, pcm]);
 }
-async function buatAudio(teks) {
+async function buatAudio(teks, emosi) {
   const model = (process.env.GEMINI_TTS_MODEL || "").trim();
   if (!model || !teks) return null;
   try {
@@ -123,7 +134,7 @@ async function buatAudio(teks) {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
       body: JSON.stringify({
-        contents: [{ parts: [{ text: teks }] }],
+        contents: [{ parts: [{ text: gayaUcap(teks, emosi) }] }],
         generationConfig: {
           responseModalities: ["AUDIO"],
           speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: (process.env.GEMINI_TTS_VOICE || "Kore").trim() } } }
@@ -228,7 +239,8 @@ module.exports = async (req, res) => {
   const q = data.konteks;
   if (q && typeof q === "object") {
     const opsi = q.opsi && typeof q.opsi === "object" ? Object.entries(q.opsi).map(([k, v]) => `${k}. ${potong(v, 300)}`).join("\n") : "";
-    konteks = potong(`Soal: ${potong(q.soal, 1500)}\nOpsi:\n${opsi}\nKunci: ${potong(q.kunci, 5)}\nPembahasan: ${potong(q.pembahasan, 800)}`, MAX_KONTEKS);
+    const siswa = q.jawaban_siswa ? `\nJawaban siswa: ${potong(q.jawaban_siswa, 5)} (${potong(q.status_siswa, 10) || "?"})` : "";
+    konteks = potong(`Soal: ${potong(q.soal, 1500)}\nOpsi:\n${opsi}\nKunci: ${potong(q.kunci, 5)}\nPembahasan: ${potong(q.pembahasan, 800)}${siswa}`, MAX_KONTEKS);
   }
   const prompt = konteks ? `Konteks soal:\n${konteks}\n\nPertanyaan siswa: ${pertanyaan}` : pertanyaan;
 
@@ -255,9 +267,9 @@ module.exports = async (req, res) => {
     const mentah = ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).map(x => x.text || "").join("").trim();
     const hasil = urai(mentah);
     if (!hasil) return out(502, { error: "Model tidak mengembalikan jawaban." });
-    const audio = await buatAudio(hasil.speech);
+    const audio = await buatAudio(hasil.speech, hasil.emosi);
     const jawaban = hasil.steps.map(l => l.teks).join("\n\n");
-    const body = { speech: hasil.speech, steps: hasil.steps, sketch: hasil.sketch, jawaban, langkah: hasil.steps, model: MODEL };
+    const body = { speech: hasil.speech, steps: hasil.steps, sketch: hasil.sketch, emosi: hasil.emosi, gerak: hasil.gerak, reaksi: hasil.reaksi, jawaban, langkah: hasil.steps, model: MODEL };
     if (audio) body.audio = audio;
     return out(200, body);
   } catch (e) {
