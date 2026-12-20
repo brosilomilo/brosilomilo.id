@@ -1,5 +1,5 @@
 {
   "functions": {
-    "api/tanya.js": { "maxDuration": 30 }
+    "api/tanya.js": { "maxDuration": 60 }
   }
 }
