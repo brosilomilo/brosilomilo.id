@@ -62,6 +62,8 @@
   };
   // ekstra: { profil, riwayat } untuk obrolan Milo (catatan belajar + percakapan sebelumnya)
   FB.tanyaAI = (pertanyaan, konteks, ekstra) => viaServer('tanyaAI', Object.assign({}, ekstra, { pertanyaan, konteks }));
+  // Ilustrator: server menggambar satu kotak papan sebagai goresan tangan (konteks: x, y, w, h, tema)
+  FB.gambarAI = (apa, konteks) => viaServer('tanyaAI', { mode: 'gambar', pertanyaan: apa, konteks });
   // Suara ekspresif dari server (Gemini TTS). Gagal = pemanggil memakai suara bawaan peramban.
   FB.tts = (teks, emosi) => viaServer('ttsAI', { mode: 'tts', teks, emosi });
 
