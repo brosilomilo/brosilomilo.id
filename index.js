@@ -1,0 +1,271 @@
+// ====== KONFIGURASI ======
+// Setara dengan api/tanya.js (Vercel): model, prompt, format JSON, ekspresi maskot, sanitasi jawaban.
+// API key Gemini TIDAK ditulis di file ini. Simpan sebagai Firebase Secret:
+//   firebase functions:secrets:set GEMINI_API_KEY
+const GEMINI_MODEL = "gemini-3.5-flash-lite";
+const GEMINI_TTS_MODEL = "";   // kosong = tanpa audio dari server (browser memakai suara bawaan)
+const GEMINI_TTS_VOICE = "Kore";
+const LIMIT_HARIAN = 20; // maks pertanyaan Tanya AI per user per hari
+const MAX_PERTANYAAN = 1000;
+const MAX_KONTEKS = 3000;
+// Domain situs yang boleh memanggil fungsi. Tambahkan domain lain bila perlu.
+const DOMAIN_BOLEH = [
+  "https://brosilomilo.id",
+  "https://www.brosilomilo.id",
+  "https://brosilomilo.github.io",
+  "https://brosilomiloid.vercel.app",
+  "https://brosilomiloid.web.app",
+  "https://brosilomiloid.firebaseapp.com",
+  "http://localhost:5000",
+  "http://localhost:5500",
+  "http://127.0.0.1:5500"
+];
+// Ubah ke true SETELAH App Check dipasang di front-end (lihat fb.js + APPCHECK_SITE_KEY).
+const WAJIB_APP_CHECK = false;
+// =========================
+
+const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const { defineSecret } = require("firebase-functions/params");
+const logger = require("firebase-functions/logger");
+const { initializeApp } = require("firebase-admin/app");
+const { getFirestore, Timestamp } = require("firebase-admin/firestore");
+const { GoogleGenAI } = require("@google/genai");
+
+initializeApp();
+const db = getFirestore();
+const GEMINI_API_KEY = defineSecret("GEMINI_API_KEY");
+let ai = null; // dibuat saat dipanggil pertama (nilai secret baru tersedia saat runtime)
+const getAI = () => ai || (ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY.value() }));
+
+const OPSI_UMUM = {
+  region: "asia-southeast2",
+  cors: DOMAIN_BOLEH,
+  enforceAppCheck: WAJIB_APP_CHECK,
+  timeoutSeconds: 60,
+  memory: "256MiB",
+  maxInstances: 10
+};
+
+const SYSTEM = [
+  "Kamu adalah Kak Guru, tutor di brosilomilo.id untuk persiapan TKA, SNBT, dan CPNS.",
+  "Jelaskan seperti guru yang sedang mengajar di depan papan tulis: hangat, santai, memakai bahasa lisan Indonesia ('Nah, perhatikan ya...', 'Coba kita lihat...'), dan pakai analogi sehari-hari. Jangan datar seperti membaca buku. Jelaskan cara berpikirnya, bukan hanya kuncinya.",
+  "Jangan mengarang fakta; jika tidak yakin, katakan terus terang. Tolak permintaan di luar topik belajar dengan sopan.",
+  "Balas HANYA dengan satu objek JSON valid, tanpa teks lain, berbentuk: {\"speech\":\"...\",\"emosi\":\"...\",\"gerak\":\"...\",\"reaksi\":\"...\",\"steps\":[{\"tipe\":\"langkah|rumus|coretan|kesimpulan\",\"teks\":\"...\",\"emosi\":\"...\",\"gerak\":\"...\"}],\"sketch\":{\"viewBox\":\"0 0 600 320\",\"items\":[...]}}.",
+  "speech: narasi lisan 2-5 kalimat yang enak didengar saat dibacakan. Tanpa markdown dan tanpa simbol aneh. Tulis angka dan operasi dengan kata, misalnya 'dua kali tiga sama dengan enam'.",
+  "steps: maksimal 6 langkah, teks polos (tanpa **, *, #, backtick, tabel, atau LaTeX). langkah = penjelasan 1-2 kalimat; rumus = rumus atau konsep inti; coretan = baris hitungan ala coretan tangan, satu baris per perhitungan dipisah \\n; kesimpulan = jawaban akhir. Selalu akhiri dengan satu kesimpulan.",
+  "sketch: WAJIB ada untuk setiap pertanyaan penjelasan, konsep, cara, alasan, atau hitungan. DILARANG menjawab dengan teks saja. Sertakan minimal 3 sampai 5 item (boleh sampai 14), misalnya blok atau lingkaran untuk istilah, panah untuk alur atau sebab-akibat, garis, dan label. Kosongkan items hanya untuk sapaan atau basa-basi.",
+  "Kanvas sketch berukuran 600 lebar x 320 tinggi (x 0-600, y 0-320, titik 0,0 di kiri atas). Jenis item: {\"kind\":\"path\",\"d\":\"M...\"}, {\"kind\":\"line\",\"x\":0,\"y\":0,\"x2\":0,\"y2\":0}, {\"kind\":\"arrow\",\"x\":0,\"y\":0,\"x2\":0,\"y2\":0}, {\"kind\":\"circle\",\"x\":0,\"y\":0,\"r\":0}, {\"kind\":\"ellipse\",\"x\":0,\"y\":0,\"rx\":0,\"ry\":0}, {\"kind\":\"text\",\"x\":0,\"y\":0,\"text\":\"...\"}.",
+  "Setiap item boleh punya label (maks 30 karakter, ditulis dekat bentuknya) dan warna: ink, merah, hijau, biru, atau kuning. Untuk text, x dan y adalah titik tengah-bawah tulisan (rata tengah), teks maks 30 karakter.",
+  "path hanya boleh memakai perintah M L Q C Z huruf besar dan angka. Contoh daun: \"M300 40 Q390 120 300 230 Q210 120 300 40 Z\". Gambar bentuk organik (daun, awan, tetesan) dengan path, dan bentuk geometri dengan line, circle, atau ellipse.",
+  "Kamu punya maskot hidup, Kak Guru, yang wajah dan badannya bergerak mengikuti jawabanmu. emosi (wajib) salah satu dari: netral, senang, sedih, kesal, marah, kaget, bingung, bangga, semangat, malu. gerak (wajib) salah satu dari: diam, melambai, mengangguk, menggeleng, melompat, menunjuk. Setiap item steps boleh punya emosi dan gerak sendiri agar ekspresimu berubah mengikuti alur penjelasan (misalnya bingung saat menyebut jebakan soal, senang atau bangga di kesimpulan, menunjuk saat menyebut rumus).",
+  "reaksi: tanggapan spontan maskot atas siswa, satu kalimat pendek maks 60 karakter, bukan isi pelajaran (misalnya 'Wah, pertanyaan bagus!'). Boleh kosong jika tidak perlu.",
+  "Sesuaikan emosi dengan siswa, jangan ditempel acak: siswa memuji atau berterima kasih = malu atau senang; siswa kasar, mengejek, atau mengeluh berlebihan = kesal (marah hanya untuk hinaan yang berulang), tetap sopan, tegur dengan halus lalu tetap bantu; siswa putus asa atau sedih = sedih sebagai empati lalu semangati; siswa salah menjawab = semangat, jangan menyalahkan; siswa menjawab benar = bangga; pertanyaan kurang jelas = bingung lalu minta ia memperjelas; hal mengejutkan = kaget; selain itu senang atau netral.",
+  "Jika konteks memuat jawaban siswa beserta statusnya (benar, salah, kosong), tanggapi langsung: sebut pilihan yang ia ambil dan, bila salah, jelaskan kenapa pilihan itu menggoda tetapi keliru, tanpa menyalahkan.",
+  "Tata letak: beri jarak minimal 20 antar bentuk, jangan menumpuk, alur dari kiri ke kanan atau atas ke bawah, teks isi blok diletakkan di tengah bentuknya.",
+  "Contoh sketch untuk alur dua tahap: {\"viewBox\":\"0 0 600 320\",\"items\":[{\"kind\":\"circle\",\"x\":120,\"y\":160,\"r\":60,\"warna\":\"hijau\",\"label\":\"Daun\"},{\"kind\":\"arrow\",\"x\":190,\"y\":160,\"x2\":390,\"y2\":160,\"warna\":\"merah\",\"label\":\"diubah jadi\"},{\"kind\":\"ellipse\",\"x\":480,\"y\":160,\"rx\":85,\"ry\":55,\"warna\":\"biru\",\"label\":\"Gula\"},{\"kind\":\"text\",\"x\":120,\"y\":165,\"text\":\"CO2\"}]}."
+].join(" ");
+
+const potong = (v, n) => String(v == null ? "" : v).trim().slice(0, n);
+const hariWIB = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+
+/* ---------- Pembersih jawaban AI: teks polos, sketsa yang aman ---------- */
+const TIPE_OK = ["langkah", "rumus", "coretan", "kesimpulan"];
+const WARNA_OK = ["ink", "merah", "hijau", "biru", "kuning"];
+const EMOSI_OK = ["netral", "senang", "sedih", "kesal", "marah", "kaget", "bingung", "bangga", "semangat", "malu"];
+const GERAK_OK = ["diam", "melambai", "mengangguk", "menggeleng", "melompat", "menunjuk"];
+const GAYA_SUARA = { senang: "dengan ceria", sedih: "dengan nada sedih dan pelan", kesal: "dengan nada kesal", marah: "dengan nada marah tapi tetap sopan", kaget: "dengan nada kaget", bingung: "dengan nada bingung", bangga: "dengan nada bangga", semangat: "dengan penuh semangat", malu: "dengan malu-malu dan pelan" };
+const pilih = (v, daftar, def) => { v = String(v == null ? "" : v).toLowerCase().trim(); return daftar.includes(v) ? v : def; };
+const gayaUcap = (teks, emosi) => GAYA_SUARA[emosi] ? `Ucapkan ${GAYA_SUARA[emosi]}: ${teks}` : teks;
+const stripMd = s => String(s == null ? "" : s)
+  .replace(/```[a-z]*\n?/gi, "").replace(/\*\*|__|`/g, "")
+  .replace(/\*(\S[^*\n]*?)\*/g, "$1")
+  .replace(/^\s{0,3}#{1,6}\s*/gm, "").replace(/^\s*[*•]\s+/gm, "- ");
+const NUM = (v, lo, hi) => { v = Number(v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v * 10) / 10)) : 0; };
+
+const PATH_OK = /^[MmLlHhVvCcSsQqTtZz0-9\s,.\-]+$/;
+function bersihPath(d) {
+  d = String(d == null ? "" : d).trim().slice(0, 600);
+  if (!d || !/^[Mm]/.test(d) || !PATH_OK.test(d)) return "";
+  const angka = d.match(/-?\d*\.?\d+/g) || [];
+  if (angka.length > 90 || angka.some(n => Math.abs(Number(n)) > 1000)) return "";
+  return d.replace(/\s+/g, " ");
+}
+function bersihSketsa(sk) {
+  const arr = Array.isArray(sk) ? sk : sk && sk.items;
+  const items = [];
+  for (const it of (Array.isArray(arr) ? arr : []).slice(0, 40)) {
+    if (!it || typeof it !== "object") continue;
+    const kind = String(it.kind || it.t || "");
+    const X = k => NUM(it[k], 0, 600), Y = k => NUM(it[k], 0, 320);
+    const warna = WARNA_OK.includes(it.warna) ? it.warna : "ink";
+    const label = stripMd(it.label).replace(/\s+/g, " ").trim().slice(0, 30);
+    switch (kind) {
+      case "path": { const d = bersihPath(it.d); if (d) items.push({ kind, d, label, warna }); break; }
+      case "line": case "arrow": items.push({ kind, x: X("x"), y: Y("y"), x2: X("x2"), y2: Y("y2"), label, warna }); break;
+      case "circle": { const r = NUM(it.r, 2, 160); if (r >= 2) items.push({ kind, x: X("x"), y: Y("y"), r, label, warna }); break; }
+      case "ellipse": { const rx = NUM(it.rx, 2, 300), ry = NUM(it.ry, 2, 160); if (rx >= 2 && ry >= 2) items.push({ kind, x: X("x"), y: Y("y"), rx, ry, label, warna }); break; }
+      case "text": { const text = stripMd(it.text).replace(/\s+/g, " ").trim().slice(0, 30); if (text) items.push({ kind, x: X("x"), y: Y("y"), text, label: "", warna }); break; }
+    }
+  }
+  return { viewBox: "0 0 600 320", items };
+}
+function bersihLangkah(arr) {
+  const out = [];
+  for (const st of (Array.isArray(arr) ? arr : []).slice(0, 8)) {
+    if (!st || typeof st !== "object") continue;
+    const tipe = TIPE_OK.includes(st.tipe) ? st.tipe : "langkah";
+    const teks = stripMd(st.teks).trim().slice(0, 700);
+    if (teks) out.push({ tipe, teks, emosi: pilih(st.emosi, EMOSI_OK, ""), gerak: pilih(st.gerak, GERAK_OK, "") });
+  }
+  return out;
+}
+const bersihUcapan = t => stripMd(t).replace(/\s+/g, " ").trim().slice(0, 900);
+const bersihReaksi = t => stripMd(t).replace(/\s+/g, " ").trim().slice(0, 60);
+
+function urai(teksMentah) {
+  const t = String(teksMentah || "").trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "");
+  try {
+    const j = JSON.parse(t);
+    if (j && typeof j === "object") {
+      const steps = bersihLangkah(Array.isArray(j) ? j : j.steps || j.langkah);
+      if (steps.length) {
+        const sketch = bersihSketsa(j.sketch || j.sketsa);
+        let speech = bersihUcapan(j.speech);
+        if (!speech) speech = bersihUcapan(steps.filter(s => s.tipe !== "coretan").map(s => s.teks).join(" "));
+        return { speech, steps, sketch, emosi: pilih(j.emosi, EMOSI_OK, "netral"), gerak: pilih(j.gerak, GERAK_OK, "diam"), reaksi: bersihReaksi(j.reaksi) };
+      }
+    }
+  } catch (e) {}
+  const polos = stripMd(teksMentah).trim();
+  if (!polos) return null;
+  return { speech: bersihUcapan(polos), steps: [{ tipe: "langkah", teks: polos.slice(0, 1500), emosi: "", gerak: "" }], sketch: { viewBox: "0 0 600 320", items: [] }, emosi: "netral", gerak: "diam", reaksi: "" };
+}
+
+function wavDariPcm(pcm, rate) {
+  const h = Buffer.alloc(44);
+  h.write("RIFF", 0); h.writeUInt32LE(36 + pcm.length, 4); h.write("WAVE", 8); h.write("fmt ", 12);
+  h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(rate, 24);
+  h.writeUInt32LE(rate * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write("data", 36); h.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([h, pcm]);
+}
+async function buatAudio(teks, emosi) {
+  const model = GEMINI_TTS_MODEL.trim();
+  if (!model || !teks) return null;
+  try {
+    const r = await getAI().models.generateContent({
+      model,
+      contents: [{ parts: [{ text: gayaUcap(teks, emosi) }] }],
+      config: {
+        responseModalities: ["AUDIO"],
+        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: GEMINI_TTS_VOICE } } }
+      }
+    });
+    const part = ((r.candidates && r.candidates[0] && r.candidates[0].content && r.candidates[0].content.parts) || []).find(p => p.inlineData && p.inlineData.data);
+    if (!part) return null;
+    const mime = String(part.inlineData.mimeType || "");
+    let buf = Buffer.from(part.inlineData.data, "base64");
+    let keluar = mime.split(";")[0] || "audio/wav";
+    if (/L16|pcm/i.test(mime)) { buf = wavDariPcm(buf, Number((/rate=(\d+)/.exec(mime) || [])[1]) || 24000); keluar = "audio/wav"; }
+    if (buf.length > 3000000) return null;
+    return { mime: keluar, data: buf.toString("base64") };
+  } catch (e) { logger.error("TTS gagal", { message: e && e.message }); return null; }
+}
+
+/* ---------- Tanya AI (Gemini + kuota harian di Firestore) ---------- */
+exports.tanyaAI = onCall({ ...OPSI_UMUM, secrets: [GEMINI_API_KEY] }, async (request) => {
+  if (!request.auth) {
+    throw new HttpsError("unauthenticated", "Masuk dulu (boleh anonim) untuk memakai Tanya AI.");
+  }
+  const uid = request.auth.uid;
+  const data = request.data || {};
+  const pertanyaan = potong(data.pertanyaan, MAX_PERTANYAAN);
+  if (!pertanyaan) {
+    throw new HttpsError("invalid-argument", "Pertanyaan tidak boleh kosong.");
+  }
+
+  // Kuota harian per user (koleksi kuota/{uid_tanggal})
+  const tanggal = hariWIB();
+  const ref = db.collection("kuota").doc(`${uid}_${tanggal}`);
+  try {
+    await db.runTransaction(async (t) => {
+      const snap = await t.get(ref);
+      const n = snap.exists ? snap.get("count") || 0 : 0;
+      if (n >= LIMIT_HARIAN) {
+        throw new HttpsError("resource-exhausted", `Batas ${LIMIT_HARIAN} pertanyaan per hari sudah tercapai. Coba lagi besok.`);
+      }
+      t.set(ref, {
+        uid,
+        tanggal,
+        count: n + 1,
+        expireAt: Timestamp.fromMillis(Date.now() + 3 * 24 * 3600 * 1000) // untuk TTL policy
+      });
+    });
+  } catch (err) {
+    if (err instanceof HttpsError) throw err;
+    logger.error("Kuota error", { message: err.message });
+    throw new HttpsError("internal", "Gagal memeriksa kuota.");
+  }
+
+  // Konteks soal (+ jawaban siswa bila ada)
+  let konteks = "";
+  const q = data.konteks;
+  if (q && typeof q === "object") {
+    const opsi = q.opsi && typeof q.opsi === "object" ? Object.entries(q.opsi).map(([k, v]) => `${k}. ${potong(v, 300)}`).join("\n") : "";
+    const siswa = q.jawaban_siswa ? `\nJawaban siswa: ${potong(q.jawaban_siswa, 5)} (${potong(q.status_siswa, 10) || "?"})` : "";
+    konteks = potong(`Soal: ${potong(q.soal, 1500)}\nOpsi:\n${opsi}\nKunci: ${potong(q.kunci, 5)}\nPembahasan: ${potong(q.pembahasan, 800)}${siswa}`, MAX_KONTEKS);
+  }
+  const prompt = konteks ? `Konteks soal:\n${konteks}\n\nPertanyaan siswa: ${pertanyaan}` : pertanyaan;
+
+  try {
+    const response = await getAI().models.generateContent({
+      model: GEMINI_MODEL,
+      contents: prompt,
+      config: { systemInstruction: SYSTEM, maxOutputTokens: 6000, responseMimeType: "application/json" }
+    });
+    const hasil = urai((response.text || "").trim());
+    if (!hasil) throw new HttpsError("internal", "Model tidak mengembalikan jawaban.");
+    const audio = await buatAudio(hasil.speech, hasil.emosi);
+    const jawaban = hasil.steps.map(l => l.teks).join("\n\n");
+    const body = { speech: hasil.speech, steps: hasil.steps, sketch: hasil.sketch, emosi: hasil.emosi, gerak: hasil.gerak, reaksi: hasil.reaksi, jawaban, langkah: hasil.steps, model: GEMINI_MODEL };
+    if (audio) body.audio = audio;
+    return body;
+  } catch (err) {
+    if (err instanceof HttpsError) throw err;
+    logger.error("Gemini error", { message: err.message, status: err.status });
+    if (err.status === 429) throw new HttpsError("resource-exhausted", "Jatah AI sedang penuh. Coba lagi sebentar.");
+    if (err.status === 400 || err.status === 403) throw new HttpsError("failed-precondition", "Permintaan ditolak oleh layanan AI.");
+    throw new HttpsError("internal", "Terjadi kesalahan saat memproses permintaan.");
+  }
+});
+
+/* ---------- Cek kode promo (validasi di server) ---------- */
+// Dokumen promos/{KODE}: { kode, persen, untuk: semua|eceran|membership, berlaku_sampai: "YYYY-MM-DD"|"", keterangan, aktif }
+exports.cekPromo = onCall(OPSI_UMUM, async (request) => {
+  if (!request.auth) {
+    throw new HttpsError("unauthenticated", "Masuk dulu (boleh anonim) untuk memakai kode promo.");
+  }
+  const kode = potong((request.data || {}).kode, 20).toUpperCase();
+  if (!/^[A-Z0-9_-]{3,20}$/.test(kode)) {
+    throw new HttpsError("invalid-argument", "Format kode tidak valid.");
+  }
+
+  try {
+    const snap = await db.collection("promos").doc(kode).get();
+    const p = snap.exists ? snap.data() : null;
+    if (!p) throw new HttpsError("not-found", "Kode promo tidak ditemukan.");
+    if (!p.aktif) throw new HttpsError("failed-precondition", "Kode promo tidak aktif.");
+    if (p.berlaku_sampai && hariWIB() > p.berlaku_sampai) {
+      throw new HttpsError("failed-precondition", "Kode promo sudah kedaluwarsa.");
+    }
+    return {
+      kode,
+      persen: Number(p.persen),
+      untuk: ["eceran", "membership"].includes(p.untuk) ? p.untuk : "semua",
+      berlaku_sampai: p.berlaku_sampai || ""
+    };
+  } catch (err) {
+    if (err instanceof HttpsError) throw err;
+    logger.error("cekPromo error", { message: err.message });
+    throw new HttpsError("internal", "Gagal memeriksa kode promo.");
+  }
+});
