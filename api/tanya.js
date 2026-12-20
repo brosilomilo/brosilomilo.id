@@ -1,11 +1,18 @@
 // Vercel Function: Tanya AI (Gemini) untuk brosilomilo.id
 // API key Gemini disimpan di Environment Variables Vercel (GEMINI_API_KEY), bukan di kode ini.
+//
+// Variabel opsional di Vercel:
+//   GEMINI_MODEL      model teks (default gemini-3.5-flash-lite)
+//   GEMINI_TTS_MODEL  model suara Gemini. Kosong = tidak ada audio dari server (browser memakai suara bawaan)
+//   GEMINI_TTS_VOICE  nama suara (default Kore)
+//   ALLOWED_ORIGINS   daftar asal situs, pisahkan koma
+//   LIMIT_HARIAN      batas pertanyaan per pengguna per hari (butuh Upstash Redis)
 const PROJECT_ID = "brosilomiloid";
-// Model bisa diganti tanpa ubah kode: isi variabel GEMINI_MODEL di Vercel. gemini-2.5-flash sudah deprecated.
 const MODEL_DEFAULT = "gemini-3.5-flash-lite";
 const LIMIT_DEFAULT = 20;
 const MAX_PERTANYAAN = 1000, MAX_KONTEKS = 3000;
 const JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
+const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/";
 const ORIGIN_DEFAULT = [
   "https://brosilomilo.id",
   "https://www.brosilomilo.id",
@@ -16,67 +23,125 @@ const ORIGIN_DEFAULT = [
 ];
 
 const SYSTEM = [
-  "Kamu adalah tutor di brosilomilo.id untuk persiapan TKA, SNBT, dan CPNS.",
-  "Jawab dalam Bahasa Indonesia, ramah, singkat, dan langkah demi langkah. Jelaskan cara berpikirnya, bukan hanya kuncinya.",
+  "Kamu adalah Kak Guru, tutor di brosilomilo.id untuk persiapan TKA, SNBT, dan CPNS.",
+  "Jelaskan seperti guru yang sedang mengajar di depan papan tulis: hangat, santai, memakai bahasa lisan Indonesia ('Nah, perhatikan ya...', 'Coba kita lihat...'), dan pakai analogi sehari-hari. Jangan datar seperti membaca buku. Jelaskan cara berpikirnya, bukan hanya kuncinya.",
   "Jangan mengarang fakta; jika tidak yakin, katakan terus terang. Tolak permintaan di luar topik belajar dengan sopan.",
-  "Balas HANYA dengan JSON valid (tanpa teks lain) berbentuk: {\"langkah\":[{\"tipe\":\"...\",\"teks\":\"...\"}]}.",
-  "Nilai tipe: langkah (penjelasan 1-2 kalimat), rumus (rumus atau konsep inti), coretan (hitungan ala coretan tangan, satu baris per perhitungan dipisah \\n, singkat), kesimpulan (jawaban akhir), gambar (sketsa).",
-  "Maksimal 7 langkah dan selalu akhiri dengan satu kesimpulan.",
-  "Semua teks harus polos: JANGAN memakai tanda **, *, #, backtick, tabel, atau LaTeX. Tulis rumus biasa, misalnya 2 × 3, x², 3/4, √9.",
-  "Pakai tipe gambar hanya jika sketsa benar-benar membantu (geometri, garis bilangan, diagram sederhana).",
-  "Untuk gambar, tambahkan field bentuk berisi daftar bentuk pada kanvas 300 lebar × 180 tinggi (x 0-300, y 0-180, titik 0,0 di kiri atas), maksimal 30 bentuk.",
-  "Bentuk yang boleh: {\"t\":\"garis\",\"x1\":0,\"y1\":0,\"x2\":0,\"y2\":0}, {\"t\":\"panah\",\"x1\":0,\"y1\":0,\"x2\":0,\"y2\":0}, {\"t\":\"persegi\",\"x\":0,\"y\":0,\"w\":0,\"h\":0}, {\"t\":\"lingkaran\",\"cx\":0,\"cy\":0,\"r\":0}, {\"t\":\"segitiga\",\"x1\":0,\"y1\":0,\"x2\":0,\"y2\":0,\"x3\":0,\"y3\":0}, {\"t\":\"titik\",\"x\":0,\"y\":0}, {\"t\":\"teks\",\"x\":0,\"y\":0,\"s\":\"label pendek\"}.",
-  "Contoh gambar: {\"tipe\":\"gambar\",\"teks\":\"Garis bilangan\",\"bentuk\":[{\"t\":\"panah\",\"x1\":20,\"y1\":90,\"x2\":280,\"y2\":90},{\"t\":\"teks\",\"x\":20,\"y\":115,\"s\":\"0\"}]}."
+  "Balas HANYA dengan satu objek JSON valid, tanpa teks lain, berbentuk: {\"speech\":\"...\",\"steps\":[{\"tipe\":\"langkah|rumus|coretan|kesimpulan\",\"teks\":\"...\"}],\"sketch\":{\"viewBox\":\"0 0 600 320\",\"items\":[...]}}.",
+  "speech: narasi lisan 2-5 kalimat yang enak didengar saat dibacakan. Tanpa markdown dan tanpa simbol aneh. Tulis angka dan operasi dengan kata, misalnya 'dua kali tiga sama dengan enam'.",
+  "steps: maksimal 6 langkah, teks polos (tanpa **, *, #, backtick, tabel, atau LaTeX). langkah = penjelasan 1-2 kalimat; rumus = rumus atau konsep inti; coretan = baris hitungan ala coretan tangan, satu baris per perhitungan dipisah \\n; kesimpulan = jawaban akhir. Selalu akhiri dengan satu kesimpulan.",
+  "sketch: WAJIB ada untuk setiap pertanyaan penjelasan, konsep, cara, alasan, atau hitungan. DILARANG menjawab dengan teks saja. Sertakan minimal 3 sampai 5 item (boleh sampai 14), misalnya blok atau lingkaran untuk istilah, panah untuk alur atau sebab-akibat, garis, dan label. Kosongkan items hanya untuk sapaan atau basa-basi.",
+  "Kanvas sketch berukuran 600 lebar x 320 tinggi (x 0-600, y 0-320, titik 0,0 di kiri atas). Jenis item: {\"kind\":\"path\",\"d\":\"M...\"}, {\"kind\":\"line\",\"x\":0,\"y\":0,\"x2\":0,\"y2\":0}, {\"kind\":\"arrow\",\"x\":0,\"y\":0,\"x2\":0,\"y2\":0}, {\"kind\":\"circle\",\"x\":0,\"y\":0,\"r\":0}, {\"kind\":\"ellipse\",\"x\":0,\"y\":0,\"rx\":0,\"ry\":0}, {\"kind\":\"text\",\"x\":0,\"y\":0,\"text\":\"...\"}.",
+  "Setiap item boleh punya label (maks 30 karakter, ditulis dekat bentuknya) dan warna: ink, merah, hijau, biru, atau kuning. Untuk text, x dan y adalah titik tengah-bawah tulisan (rata tengah), teks maks 30 karakter.",
+  "path hanya boleh memakai perintah M L Q C Z huruf besar dan angka. Contoh daun: \"M300 40 Q390 120 300 230 Q210 120 300 40 Z\". Gambar bentuk organik (daun, awan, tetesan) dengan path, dan bentuk geometri dengan line, circle, atau ellipse.",
+  "Tata letak: beri jarak minimal 20 antar bentuk, jangan menumpuk, alur dari kiri ke kanan atau atas ke bawah, teks isi blok diletakkan di tengah bentuknya.",
+  "Contoh sketch untuk alur dua tahap: {\"viewBox\":\"0 0 600 320\",\"items\":[{\"kind\":\"circle\",\"x\":120,\"y\":160,\"r\":60,\"warna\":\"hijau\",\"label\":\"Daun\"},{\"kind\":\"arrow\",\"x\":190,\"y\":160,\"x2\":390,\"y2\":160,\"warna\":\"merah\",\"label\":\"diubah jadi\"},{\"kind\":\"ellipse\",\"x\":480,\"y\":160,\"rx\":85,\"ry\":55,\"warna\":\"biru\",\"label\":\"Gula\"},{\"kind\":\"text\",\"x\":120,\"y\":165,\"text\":\"CO2\"}]}."
 ].join(" ");
 
 const potong = (v, n) => String(v == null ? "" : v).trim().slice(0, n);
 const hariWIB = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
 
-/* ---------- Pembersih jawaban AI: teks polos + bentuk gambar yang aman ---------- */
-const TIPE_OK = ["langkah", "rumus", "coretan", "kesimpulan", "gambar"];
+/* ---------- Pembersih jawaban AI: teks polos, sketsa yang aman ---------- */
+const TIPE_OK = ["langkah", "rumus", "coretan", "kesimpulan"];
+const WARNA_OK = ["ink", "merah", "hijau", "biru", "kuning"];
 const stripMd = s => String(s == null ? "" : s)
   .replace(/```[a-z]*\n?/gi, "").replace(/\*\*|__|`/g, "")
   .replace(/\*(\S[^*\n]*?)\*/g, "$1")
   .replace(/^\s{0,3}#{1,6}\s*/gm, "").replace(/^\s*[*•]\s+/gm, "- ");
 const NUM = (v, lo, hi) => { v = Number(v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v * 10) / 10)) : 0; };
-function bersihBentuk(arr) {
-  const out = [];
-  for (const b of (Array.isArray(arr) ? arr : []).slice(0, 30)) {
-    if (!b || typeof b !== "object") continue;
-    const X = k => NUM(b[k], 0, 300), Y = k => NUM(b[k], 0, 180);
-    switch (b.t) {
-      case "garis": case "panah": out.push({ t: b.t, x1: X("x1"), y1: Y("y1"), x2: X("x2"), y2: Y("y2") }); break;
-      case "persegi": out.push({ t: "persegi", x: X("x"), y: Y("y"), w: NUM(b.w, 1, 300), h: NUM(b.h, 1, 180) }); break;
-      case "lingkaran": out.push({ t: "lingkaran", cx: X("cx"), cy: Y("cy"), r: NUM(b.r, 1, 150) }); break;
-      case "segitiga": out.push({ t: "segitiga", x1: X("x1"), y1: Y("y1"), x2: X("x2"), y2: Y("y2"), x3: X("x3"), y3: Y("y3") }); break;
-      case "titik": out.push({ t: "titik", x: X("x"), y: Y("y") }); break;
-      case "teks": { const t = stripMd(b.s).trim().slice(0, 24); if (t) out.push({ t: "teks", x: X("x"), y: Y("y"), s: t }); break; }
+
+const PATH_OK = /^[MmLlHhVvCcSsQqTtZz0-9\s,.\-]+$/;
+function bersihPath(d) {
+  d = String(d == null ? "" : d).trim().slice(0, 600);
+  if (!d || !/^[Mm]/.test(d) || !PATH_OK.test(d)) return "";
+  const angka = d.match(/-?\d*\.?\d+/g) || [];
+  if (angka.length > 90 || angka.some(n => Math.abs(Number(n)) > 1000)) return "";
+  return d.replace(/\s+/g, " ");
+}
+function bersihSketsa(sk) {
+  const arr = Array.isArray(sk) ? sk : sk && sk.items;
+  const items = [];
+  for (const it of (Array.isArray(arr) ? arr : []).slice(0, 40)) {
+    if (!it || typeof it !== "object") continue;
+    const kind = String(it.kind || it.t || "");
+    const X = k => NUM(it[k], 0, 600), Y = k => NUM(it[k], 0, 320);
+    const warna = WARNA_OK.includes(it.warna) ? it.warna : "ink";
+    const label = stripMd(it.label).replace(/\s+/g, " ").trim().slice(0, 30);
+    switch (kind) {
+      case "path": { const d = bersihPath(it.d); if (d) items.push({ kind, d, label, warna }); break; }
+      case "line": case "arrow": items.push({ kind, x: X("x"), y: Y("y"), x2: X("x2"), y2: Y("y2"), label, warna }); break;
+      case "circle": { const r = NUM(it.r, 2, 160); if (r >= 2) items.push({ kind, x: X("x"), y: Y("y"), r, label, warna }); break; }
+      case "ellipse": { const rx = NUM(it.rx, 2, 300), ry = NUM(it.ry, 2, 160); if (rx >= 2 && ry >= 2) items.push({ kind, x: X("x"), y: Y("y"), rx, ry, label, warna }); break; }
+      case "text": { const text = stripMd(it.text).replace(/\s+/g, " ").trim().slice(0, 30); if (text) items.push({ kind, x: X("x"), y: Y("y"), text, label: "", warna }); break; }
     }
   }
-  return out;
+  return { viewBox: "0 0 600 320", items };
 }
 function bersihLangkah(arr) {
   const out = [];
-  for (const st of (Array.isArray(arr) ? arr : []).slice(0, 10)) {
+  for (const st of (Array.isArray(arr) ? arr : []).slice(0, 8)) {
     if (!st || typeof st !== "object") continue;
     const tipe = TIPE_OK.includes(st.tipe) ? st.tipe : "langkah";
     const teks = stripMd(st.teks).trim().slice(0, 700);
-    if (tipe === "gambar") {
-      const bentuk = bersihBentuk(st.bentuk);
-      if (bentuk.length) out.push({ tipe, teks, bentuk }); else if (teks) out.push({ tipe: "langkah", teks });
-    } else if (teks) out.push({ tipe, teks });
+    if (teks) out.push({ tipe, teks });
   }
   return out;
 }
+const bersihUcapan = t => stripMd(t).replace(/\s+/g, " ").trim().slice(0, 900);
+
 function urai(teksMentah) {
-  let t = String(teksMentah || "").trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "");
+  const t = String(teksMentah || "").trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "");
   try {
     const j = JSON.parse(t);
-    const l = bersihLangkah(Array.isArray(j) ? j : j && j.langkah);
-    if (l.length) return l;
+    if (j && typeof j === "object") {
+      const steps = bersihLangkah(Array.isArray(j) ? j : j.steps || j.langkah);
+      if (steps.length) {
+        const sketch = bersihSketsa(j.sketch || j.sketsa);
+        let speech = bersihUcapan(j.speech);
+        if (!speech) speech = bersihUcapan(steps.filter(s => s.tipe !== "coretan").map(s => s.teks).join(" "));
+        return { speech, steps, sketch };
+      }
+    }
   } catch (e) {}
   const polos = stripMd(teksMentah).trim();
-  return polos ? [{ tipe: "langkah", teks: polos.slice(0, 1500) }] : [];
+  if (!polos) return null;
+  return { speech: bersihUcapan(polos), steps: [{ tipe: "langkah", teks: polos.slice(0, 1500) }], sketch: { viewBox: "0 0 600 320", items: [] } };
+}
+
+/* ---------- Suara dari server (opsional): Gemini TTS, hasilnya dibungkus jadi WAV ---------- */
+function wavDariPcm(pcm, rate) {
+  const h = Buffer.alloc(44);
+  h.write("RIFF", 0); h.writeUInt32LE(36 + pcm.length, 4); h.write("WAVE", 8); h.write("fmt ", 12);
+  h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(rate, 24);
+  h.writeUInt32LE(rate * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write("data", 36); h.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([h, pcm]);
+}
+async function buatAudio(teks) {
+  const model = (process.env.GEMINI_TTS_MODEL || "").trim();
+  if (!model || !teks) return null;
+  try {
+    const r = await fetch(`${GEMINI_URL}${encodeURIComponent(model)}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: teks }] }],
+        generationConfig: {
+          responseModalities: ["AUDIO"],
+          speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: (process.env.GEMINI_TTS_VOICE || "Kore").trim() } } }
+        }
+      }),
+      signal: AbortSignal.timeout(20000)
+    });
+    if (!r.ok) { console.error("TTS menolak", r.status, model); return null; }
+    const j = await r.json();
+    const part = ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).find(p => p.inlineData && p.inlineData.data);
+    if (!part) return null;
+    const mime = String(part.inlineData.mimeType || "");
+    let buf = Buffer.from(part.inlineData.data, "base64");
+    let keluar = mime.split(";")[0] || "audio/wav";
+    if (/L16|pcm/i.test(mime)) { buf = wavDariPcm(buf, Number((/rate=(\d+)/.exec(mime) || [])[1]) || 24000); keluar = "audio/wav"; }
+    if (buf.length > 3000000) return null;
+    return { mime: keluar, data: buf.toString("base64") };
+  } catch (e) { console.error("TTS gagal", e && e.message); return null; }
 }
 
 /* ---------- Verifikasi ID token Firebase (login anonim tetap valid) ---------- */
@@ -170,13 +235,13 @@ module.exports = async (req, res) => {
   // 5) Panggil Gemini
   const MODEL = (process.env.GEMINI_MODEL || MODEL_DEFAULT).trim();
   try {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODEL)}:generateContent`, {
+    const r = await fetch(`${GEMINI_URL}${encodeURIComponent(MODEL)}:generateContent`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: SYSTEM }] },
         contents: [{ role: "user", parts: [{ text: prompt }] }],
-        generationConfig: { maxOutputTokens: 4096, responseMimeType: "application/json" }
+        generationConfig: { maxOutputTokens: 6000, responseMimeType: "application/json" }
       })
     });
     if (r.status === 429) return out(429, { error: "Jatah AI gratis sedang penuh. Coba lagi beberapa saat." });
@@ -188,10 +253,13 @@ module.exports = async (req, res) => {
     }
     const j = await r.json();
     const mentah = ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).map(x => x.text || "").join("").trim();
-    const langkah = urai(mentah);
-    if (!langkah.length) return out(502, { error: "Model tidak mengembalikan jawaban." });
-    const jawaban = langkah.map(l => l.teks).filter(Boolean).join("\n\n");
-    return out(200, { jawaban, langkah, model: MODEL });
+    const hasil = urai(mentah);
+    if (!hasil) return out(502, { error: "Model tidak mengembalikan jawaban." });
+    const audio = await buatAudio(hasil.speech);
+    const jawaban = hasil.steps.map(l => l.teks).join("\n\n");
+    const body = { speech: hasil.speech, steps: hasil.steps, sketch: hasil.sketch, jawaban, langkah: hasil.steps, model: MODEL };
+    if (audio) body.audio = audio;
+    return out(200, body);
   } catch (e) {
     return out(500, { error: "Terjadi kesalahan saat memproses permintaan." });
   }
