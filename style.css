@@ -591,34 +591,94 @@ a{color:inherit;text-decoration:none}
   .mascot .m-look{transition:none}
 }
 
-/* ===== halaman Ngobrol sama Milo ===== */
-.menu .nav-milo{font-weight:800;color:var(--accent)}
-.ob-lead{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
-.obrol{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:18px;align-items:stretch;height:clamp(400px,calc(100vh - 330px),660px);margin:6px 0 26px}
-.ob-h1{font-size:clamp(1.5rem,3vw,2rem);margin-bottom:4px}
-.ob-lead{font-size:.95rem;margin-bottom:10px}
-.obrol-board{background:var(--board-bg);color:var(--board-text);border:1px solid var(--board-line);border-radius:18px;padding:14px 20px 22px;overflow:auto;
-  background-image:linear-gradient(var(--board-line) 1px,transparent 1px);background-size:100% 34px;background-position:0 -1px;background-attachment:local}
-.ob-hello{padding:10px 0}
-.ob-hello b{display:block;font-size:1.1rem;margin-bottom:6px;color:var(--board-mark)}
-.ob-hello p{opacity:.75;max-width:46ch}
-.obrol-side{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:10px;min-width:0}
-.obrol-side .m-bubble{align-self:stretch;max-width:none}
-.obrol-side .m-bubble::before{left:auto;right:36px;top:auto;bottom:-6px;transform:rotate(-45deg)}
-.ob-mascot{width:190px;height:222px;flex:0 0 auto}
-.ob-kamu{align-self:stretch;min-height:1.4em;font-size:.82rem;font-weight:600;color:var(--muted);text-align:center;overflow-wrap:anywhere}
-.ob-form{display:flex;gap:6px;align-self:stretch;align-items:center}
-.ob-form input{flex:1;min-width:0;font:inherit;font-size:.88rem;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:8px 11px;min-height:38px}
-.ob-form input:focus{outline:none;border-color:var(--accent)}
-.ask-cta{align-self:flex-start;margin-top:4px}
-@media(max-width:860px){
-  .obrol{grid-template-columns:1fr;height:auto}
-  .obrol-board{height:44vh}
-  
-  .obrol-side{flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center}
-  .obrol-side .m-bubble{order:3;flex:1 1 100%}
-  .obrol-side .m-bubble::before{display:none}
-  .ob-mascot{width:130px;height:152px;order:1}
-  .ob-kamu{order:2;flex:1 1 150px;text-align:left}
-  .ob-form{order:4;flex:1 1 100%}
+/* ---------- Tombol "Tanya Bromilo?" di Papan Tulis ---------- */
+.btn-milo{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 18px;border-radius:999px;background:var(--accent);color:var(--on-accent);font-weight:800;font-size:.9rem;box-shadow:0 4px 14px rgba(188,88,88,.35);transition:transform .15s,background .15s}
+.btn-milo:hover{background:var(--accent-hover);transform:translateY(-1px)}
+.voice-info{justify-content:center}
+
+/* ---------- Ngobrol sama Milo.ai ---------- */
+.nav-milo{font-weight:800;color:var(--accent)}
+.milo-page{position:relative;--milo-res:118px;padding:10px 0 12px}
+.milo-wrap{max-width:1680px;margin:0 auto;padding:0 14px}
+.milo-top{display:flex;align-items:center;gap:14px;margin-bottom:8px;flex-wrap:wrap}
+.milo-top h1{font-size:1.1rem;font-weight:800}
+.milo-back{font-size:.82rem;font-weight:700;padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:var(--surface)}
+.milo-back:hover{border-color:var(--accent)}
+.milo-frame{position:relative;flex:1 1 0;min-width:0;max-width:max(420px,calc((100vh - var(--milo-res,118px)) * 5 / 3))}
+.milo-stage{position:relative;aspect-ratio:5/3;background:var(--board-bg);color:var(--board-text);border:1px solid var(--board-line);border-radius:20px;overflow:hidden;background-image:linear-gradient(var(--board-line) 1px,transparent 1px);background-size:100% 8.34%;background-position:0 -1px}
+.milo-board{position:absolute;inset:0;overflow:hidden}
+.milo-board .papan{display:block;width:100%;height:100%}
+.milo-q{position:absolute;left:14px;top:10px;right:14px;z-index:1;font-size:.78rem;font-weight:700;opacity:.65;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.milo-start{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;font-weight:800;font-size:1.1rem;background:color-mix(in srgb,var(--board-bg) 86%,transparent);cursor:pointer;z-index:3}
+.milo-board .sk.txt{font-weight:600}
+.milo-mascot{position:absolute;right:14px;bottom:8px;display:flex;align-items:flex-end;gap:8px;max-width:calc(100% - 28px);pointer-events:none}
+.milo-mascot>*{pointer-events:auto}
+.milo-box{width:clamp(110px,10.5vw,200px);height:auto;aspect-ratio:120/140}
+.milo-side{display:flex;flex-direction:column;align-items:flex-end;gap:8px;margin-bottom:10px}
+.milo-side .m-bubble{max-width:min(280px,42vw);align-self:flex-end}
+.milo-side .m-bubble::before{left:auto;right:18px;top:auto;bottom:-6px;border-left:0;border-top:0;border-right:1.5px solid var(--board-line);border-bottom:1.5px solid var(--board-line)}
+.milo-ctl{display:flex;gap:8px}
+.ctl-btn{position:relative;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--board-bg);color:var(--board-text);border:1.5px solid var(--board-line);box-shadow:0 2px 8px rgba(0,0,0,.1);transition:transform .15s,border-color .15s,background .15s}
+.ctl-btn:hover{border-color:var(--accent);transform:translateY(-1px)}
+.ctl-btn svg{width:22px;height:22px}
+.ctl-btn .ic-slash{opacity:0}
+.ctl-btn[data-s="off"]{color:var(--muted)}
+.ctl-btn[data-s="off"] .ic-slash{opacity:1}
+.ctl-btn[data-s="listening"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.ctl-pulse{position:absolute;inset:-2px;border-radius:50%;border:2px solid var(--accent);opacity:0;pointer-events:none}
+.ctl-btn[data-s="listening"] .ctl-pulse{animation:ctlpulse 1.5s ease-out infinite}
+.ctl-btn[data-s="listening"] .ctl-pulse::after{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid var(--accent);animation:ctlpulse 1.5s .6s ease-out infinite}
+@keyframes ctlpulse{0%{transform:scale(1);opacity:.7}100%{transform:scale(1.7);opacity:0}}
+.ctl-dot{position:absolute;top:2px;right:2px;width:11px;height:11px;border-radius:50%;background:#E0A800;border:2px solid var(--board-bg)}
+.ctl-dot[hidden]{display:none}
+.milo-heard{min-height:1.6em;padding:4px 6px 0;font-size:.92rem;opacity:.75;font-style:italic;text-align:center}
+.milo-chat{position:absolute;right:10px;top:10px;z-index:6;width:min(360px,calc(100% - 20px));height:min(440px,calc(100% - 20px));display:flex;flex-direction:column;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:18px;box-shadow:0 14px 40px rgba(0,0,0,.28);overflow:hidden;animation:up .2s ease}
+.milo-chat[hidden]{display:none}
+.milo-chat header{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 10px 16px;border-bottom:1px solid var(--border);font-size:.9rem}
+.chat-x{width:32px;height:32px;border-radius:50%;display:grid;place-items:center}
+.chat-x:hover{background:var(--surface-2)}
+.chat-x svg{width:18px;height:18px}
+.chat-log{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.chat-msg{max-width:86%;padding:8px 12px;border-radius:14px;font-size:.88rem;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+.chat-msg.milo{align-self:flex-start;background:var(--surface-2);border-bottom-left-radius:4px}
+.chat-msg.kamu{align-self:flex-end;background:var(--accent);color:var(--on-accent);border-bottom-right-radius:4px}
+.chat-empty{margin:auto;text-align:center;font-size:.85rem;color:var(--muted);padding:0 14px}
+.chat-form{display:flex;gap:8px;padding:10px;border-top:1px solid var(--border)}
+.chat-form input{flex:1;min-width:0;height:40px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--text);padding:0 14px;font:inherit;font-size:.9rem}
+.chat-form input:focus{outline:none;border-color:var(--accent)}
+.chat-send{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--on-accent)}
+.chat-send svg{width:18px;height:18px}
+@media (max-width:640px){
+  .milo-frame{width:100%}
+  .milo-mascot{position:static;justify-content:flex-end;margin-top:8px;max-width:100%}
+  .milo-box{width:96px}
+  .milo-chat{position:fixed;left:0;right:0;bottom:0;width:100%;height:68vh;border-radius:18px 18px 0 0;z-index:40}
 }
+@media (prefers-reduced-motion:reduce){.ctl-btn[data-s="listening"] .ctl-pulse,.ctl-btn[data-s="listening"] .ctl-pulse::after{animation:none;opacity:.5}}
+
+/* ---------- Milo: papan besar, mic dan chat di luar papan (kanan atas, tersusun ke bawah) ---------- */
+.milo-layout{display:flex;justify-content:center;align-items:flex-start;gap:14px;width:100%}
+.milo-layout::before{content:"";flex:none;width:58px} /* penyeimbang agar papan tetap di tengah */
+.milo-ctl-col{flex:none;display:flex;flex-direction:column;gap:12px;width:58px;align-items:center}
+.milo-ctl-col .ctl-btn{width:52px;height:52px}
+.milo-ctl-col .ctl-btn svg{width:24px;height:24px}
+@media (min-width:1700px){
+  .milo-page{--milo-res:60px}
+  .milo-top{position:absolute;left:28px;top:16px;flex-direction:column;align-items:flex-start;gap:10px;margin:0}
+}
+@media (max-width:640px){
+  .milo-layout{flex-direction:column;gap:8px}
+  .milo-layout::before{display:none}
+  .milo-ctl-col{order:-1;flex-direction:row;width:auto;align-self:flex-end}
+  .milo-frame{flex:none;width:100%;max-width:none}
+  .milo-chat{top:auto}
+}
+
+/* ---------- Papan Milo: coretan tangan, ujung spidol, tombol potong ---------- */
+.sk.stroke{stroke-width:3.2}
+.pen{fill:var(--accent);opacity:0;pointer-events:none}
+.sk.txt.ph{opacity:.55;font-size:22px;animation:phkedip 1.2s ease-in-out infinite}
+@keyframes phkedip{50%{opacity:.25}}
+.ctl-btn[hidden]{display:none}
+.ctl-stop{background:var(--accent);color:var(--on-accent);border-color:var(--accent);animation:up .15s ease}
+@media (prefers-reduced-motion:reduce){.sk.txt.ph{animation:none}}
