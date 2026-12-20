@@ -401,3 +401,77 @@ a{color:inherit;text-decoration:none}
 .gsvg .sh{opacity:0;animation:gin .5s ease forwards}
 @keyframes gin{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){.gsvg .sh{animation:none;opacity:1}}
+
+/* ===== Upgrade: sketsa coretan, suara, maskot ===== */
+.board-body{flex:1 1 auto;min-height:240px}
+.sketch-box{margin:6px 0 18px}
+.sketch-box .stag{display:inline-block;font-size:.68rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:2px 9px;border-radius:999px;border:1px solid var(--board-mark);color:var(--board-mark);margin-bottom:6px}
+.sketch{display:block;width:100%;max-width:580px;height:auto;overflow:visible}
+.sk.stroke{fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.sk.txt{fill:currentColor;stroke:none;font-family:'Caveat',cursive;font-size:27px;font-weight:600;text-anchor:middle}
+.sk.lbl{font-size:23px;opacity:.95}
+.sk.w-ink{color:var(--board-hand)}
+.sk.w-merah{color:var(--board-mark)}
+.sk.w-hijau{color:#2E8B57}
+.sk.w-biru{color:#2A6FCF}
+.sk.w-kuning{color:#B98300}
+[data-theme="dark"] .sk.w-hijau{color:#6FD39B}
+[data-theme="dark"] .sk.w-biru{color:#8CC4FF}
+[data-theme="dark"] .sk.w-kuning{color:#F6D55C}
+
+/* strip suara + maskot */
+.voice-bar{display:flex;align-items:center;gap:12px;padding:6px 14px;border-top:1px solid var(--board-line)}
+.mascot-box{flex:0 0 auto;width:62px;height:72px}
+.mascot{display:block;width:100%;height:100%;overflow:visible;--m:0}
+.voice-info{display:flex;flex-direction:column;gap:6px;min-width:0}
+.voice-btns{display:flex;gap:6px;flex-wrap:wrap}
+.voice-btns .board-btn:disabled{opacity:.45;cursor:default}
+.vchip{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;font-size:.72rem;font-weight:800;letter-spacing:.03em;padding:3px 10px;border-radius:999px;border:1px solid var(--board-line)}
+.vchip .vdot{width:8px;height:8px;border-radius:50%;background:#8a8f8c}
+.vchip[data-s="speaking"] .vdot{background:#2E8B57;animation:vpulse .8s infinite}
+.vchip[data-s="listening"] .vdot{background:#D64545;animation:vpulse .8s infinite}
+.vchip[data-s="thinking"] .vdot{background:#E0A800;animation:vpulse 1.1s infinite}
+.vchip[data-s="muted"],.vchip[data-s="nosupport"]{opacity:.7}
+@keyframes vpulse{50%{transform:scale(1.5);opacity:.5}}
+#micBtn[aria-pressed="true"]{background:#D64545;border-color:#D64545;color:#fff}
+.ask-row .board-btn{flex:0 0 auto}
+
+/* maskot */
+.mascot .m-shadow{fill:rgba(0,0,0,.14)}
+.mascot .m-face{fill:#FFD9B3;stroke:#3b2f2f;stroke-width:2.5}
+.mascot .m-hair{fill:#5b3a29;stroke:#3b2f2f;stroke-width:2}
+.mascot .m-torso{fill:#7FB2E5;stroke:#3b2f2f;stroke-width:2.5}
+.mascot .m-arm-l path,.mascot .m-arm-r path{fill:none;stroke:#FFD9B3;stroke-width:7;stroke-linecap:round}
+.mascot .m-chalk{fill:#fff;stroke:#3b2f2f;stroke-width:1.5}
+.mascot .m-eyes ellipse{fill:#2d2d2d}
+.mascot .m-cheek{fill:#F4A0A0;opacity:.55}
+.mascot .m-smile{fill:none;stroke:#8a2f3a;stroke-width:3;stroke-linecap:round}
+.mascot .m-mouth{fill:#8a2f3a;opacity:0;transform-box:fill-box;transform-origin:center;transform:scaleY(calc(.15 + var(--m,0) * .95))}
+.mascot[data-state="speaking"] .m-smile{opacity:0}
+.mascot[data-state="speaking"] .m-mouth{opacity:1}
+.mascot .m-ring{opacity:0}
+.mascot .m-ring circle{fill:none;stroke:#D64545;stroke-width:3}
+.mascot[data-state="listening"] .m-ring{opacity:1;animation:mring 1.1s ease-out infinite;transform-origin:60px 56px}
+.mascot .m-dots{opacity:0}
+.mascot .m-dots circle{fill:var(--board-mark)}
+.mascot[data-state="thinking"] .m-dots{opacity:1}
+.mascot[data-state="thinking"] .m-dots circle:nth-child(1){animation:mdot 1s .0s infinite}
+.mascot[data-state="thinking"] .m-dots circle:nth-child(2){animation:mdot 1s .2s infinite}
+.mascot[data-state="thinking"] .m-dots circle:nth-child(3){animation:mdot 1s .4s infinite}
+.mascot .m-body{animation:mbob 3.4s ease-in-out infinite}
+.mascot .m-eyes{animation:mblink 4.6s infinite;transform-box:fill-box;transform-origin:center}
+.mascot[data-state="speaking"] .m-body{animation:msway .9s ease-in-out infinite;transform-origin:60px 128px}
+.mascot[data-state="speaking"] .m-arm-r{animation:mwave .7s ease-in-out infinite;transform-origin:86px 96px}
+.mascot[data-state="thinking"] .m-head{transform:rotate(-6deg);transform-origin:60px 86px}
+@keyframes mbob{50%{transform:translateY(-2px)}}
+@keyframes msway{0%,100%{transform:rotate(-1.8deg)}50%{transform:rotate(1.8deg)}}
+@keyframes mwave{0%,100%{transform:rotate(-12deg)}50%{transform:rotate(10deg)}}
+@keyframes mblink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+@keyframes mdot{50%{transform:translateY(-4px);opacity:.4}}
+@keyframes mring{0%{transform:scale(.9);opacity:.9}100%{transform:scale(1.15);opacity:0}}
+@media (prefers-reduced-motion:reduce){
+  .mascot .m-body,.mascot .m-eyes,.mascot[data-state="speaking"] .m-body,.mascot[data-state="speaking"] .m-arm-r,.mascot[data-state="listening"] .m-ring,.mascot[data-state="thinking"] .m-dots circle{animation:none}
+  .vchip .vdot{animation:none!important}
+  .sketch .sk{transition:none!important}
+}
+@media (max-width:480px){.mascot-box{width:50px;height:58px}.voice-btns .board-btn{padding:0 9px;font-size:.72rem}}
