@@ -47,19 +47,23 @@
   /* ---------- Cloud Functions ---------- */
   const call = (nama, data) => FB.ready().then(() => fns.httpsCallable(nama)(data)).then(r => r.data);
   FB.cekPromo = kode => call('cekPromo', { kode });
-  // Tanya AI: jika AI_ENDPOINT diisi (Cloudflare Worker, gratis) pakai itu; kalau kosong pakai Cloud Function.
-  FB.tanyaAI = (pertanyaan, konteks) => {
-    if (!window.AI_ENDPOINT) return call('tanyaAI', { pertanyaan, konteks });
+  // Tanya AI dan suara: jika AI_ENDPOINT diisi (Vercel Function) pakai itu; kalau kosong pakai Cloud Function.
+  const viaServer = (nama, data) => {
+    if (!window.AI_ENDPOINT) return call(nama, data);
     return FB.ready().then(u => u.getIdToken()).then(tok => fetch(window.AI_ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok },
-      body: JSON.stringify({ pertanyaan, konteks })
+      body: JSON.stringify(data)
     })).then(async r => {
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.error || 'Gagal menghubungi Tanya AI.');
+      if (!r.ok) throw new Error(d.error || 'Gagal menghubungi server AI.');
       return d;
     });
   };
+  // ekstra: { profil, riwayat } untuk obrolan Milo (catatan belajar + percakapan sebelumnya)
+  FB.tanyaAI = (pertanyaan, konteks, ekstra) => viaServer('tanyaAI', Object.assign({}, ekstra, { pertanyaan, konteks }));
+  // Suara ekspresif dari server (Gemini TTS). Gagal = pemanggil memakai suara bawaan peramban.
+  FB.tts = (teks, emosi) => viaServer('ttsAI', { mode: 'tts', teks, emosi });
 
   /* ---------- Riwayat skor ---------- */
   const rcol = u => db.collection('users').doc(u.uid).collection('riwayat');
