@@ -505,7 +505,7 @@ function finishExam() {
   clearInterval(S.timer);
   S.result = computeResult();
   S.result.used = Math.min(S.total, Math.round((Date.now() - (S.endAt - S.total * 1000)) / 1000));
-  store.del(KEY_EXAM); simpanRiwayat(S.result);
+  store.del(KEY_EXAM); simpanRiwayat(S.result); try { belajarSimpan(); } catch (e) { console.warn(e); }
   Object.assign(S, { view: 'result', navOpen: false, confirmOpen: false });
   render();
 }
@@ -623,7 +623,6 @@ const TIPE_VALID = ['langkah', 'rumus', 'coretan', 'kesimpulan'];
 function openBoard(id) {
   const q = BANK.find(x => x.id === id); if (!q) return;
   hentikanSuara();
-  Suara.last = { text: narasiPelajaran(q), audio: null };
   portal.innerHTML = `
   <div class="overlay" id="boardOv"><div class="board-modal" role="dialog" aria-modal="true" aria-label="Papan Tulis AI">
     <div class="board-bar">
@@ -636,41 +635,18 @@ function openBoard(id) {
     </div>
     <div class="board-body" id="boardBody"></div>
     <div class="voice-bar">
-      <button class="mascot-box" type="button" data-action="mascotPoke" aria-label="Colek Kak Guru">${MASKOT_SVG}</button>
+      <button class="mascot-box" type="button" data-action="mascotPoke" aria-label="Colek Milo">${MASKOT_SVG}</button>
       <div class="voice-info">
         <div class="m-bubble" id="mBubble" role="status" aria-live="polite" hidden></div>
-        <span class="vchip" id="voiceStat" data-s="idle" role="status" aria-live="polite"><i class="vdot"></i><span>Siap</span></span>
-        <div class="voice-btns">
-          <button class="board-btn" id="muteBtn" type="button" data-action="ttsMute" aria-pressed="false">🔊 Suara nyala</button>
-          <button class="board-btn" id="playBtn" type="button" data-action="ttsPlay">▶ Putar suara</button>
-        </div>
+        ${FB_ON() ? `<button class="btn btn-primary btn-sm ask-cta" type="button" data-action="tanyaMilo" data-id="${esc(q.id)}">Tanya Bromilo?</button>` : ''}
       </div>
     </div>
-    ${FB_ON() ? `<div class="ask"><div class="ask-out" id="askOut" role="status" aria-live="polite"></div>
-      <div class="ask-row"><input id="askIn" type="text" maxlength="500" autocomplete="off" placeholder="Tanya AI soal ini, mis. kenapa opsi D salah?" aria-label="Pertanyaan untuk Tanya AI">
-      ${SR ? `<button class="board-btn" id="micBtn" type="button" data-action="mic" data-id="${esc(q.id)}" aria-label="Rekam pertanyaan dengan suara" aria-pressed="false">🎤</button>` : ''}
-      <button class="board-btn" id="askBtn" type="button" data-action="askAI" data-id="${esc(q.id)}">Kirim</button></div></div>` : ''}
   </div></div>`;
   document.body.style.overflow = 'hidden';
   trapOpen();
   setState('idle');
   sapaMaskot(q);
   playBoard(q);
-}
-async function askAI(id) {
-  const inp = $('#askIn'), out = $('#askOut'), btn = $('#askBtn'); if (!inp || !out) return;
-  const t = inp.value.trim(); if (!t) return;
-  const q = BANK.find(x => x.id === id); if (!q) return;
-  btn.disabled = true; out.textContent = 'Sedang berpikir…';
-  hentikanSuara(); setState('thinking'); touchIdle();
-  const rl = reaksiLokal(t); if (rl) { setEmosi(rl[0], rl[1], 6000); bicara(rl[2], 4500); }
-  try {
-    const aS = S.ans && S.ans[q.id];
-    const r = await BSM_FB.tanyaAI(t, { soal: q.soal, opsi: q.opsi, kunci: q.kunci, pembahasan: q.pembahasan, jawaban_siswa: aS || '', status_siswa: aS ? statusSoal(q, aS) : 'kosong' });
-    out.textContent = ''; inp.value = '';
-    tulisJawaban(t, jawabanDariServer(r));
-  } catch (e) { out.textContent = (e && e.message) || 'Gagal menghubungi Tanya AI.'; setState('idle'); setEmosi('sedih', null, 6000); bicara('Aduh, aku gagal menjawab. Coba lagi ya.', 5000); }
-  btn.disabled = false;
 }
 function closeBoard() { boardTok++; askTok++; hentikanSuara(); mascotStop(); Suara.state = 'idle'; portal.innerHTML = ''; document.body.style.overflow = ''; restoreFocus(); }
 
@@ -815,30 +791,20 @@ function selesaiSketsa() {
   document.querySelectorAll('#portal .sketch .sk').forEach(el => { el.style.transition = 'none'; el.style.strokeDashoffset = '0'; el.style.opacity = '1'; });
 }
 
-/* ---------- Suara: audio server (jika ada) atau Web Speech (id-ID); rekam lewat SpeechRecognition ---------- */
+/* ---------- Suara: selalu menyala. Utama = Gemini TTS dari server (ekspresif, potongan paralel);
+   cadangan = Web Speech id-ID dengan nada per kalimat. Mikrofon selalu mendengar di halaman Milo. ---------- */
 const SPEECH_OK = 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance !== 'undefined';
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-const STAT_TXT = { idle: 'Siap', thinking: 'Berpikir…', speaking: 'Bicara…', listening: 'Merekam…', muted: 'Suara mati', nosupport: 'Suara tidak didukung' };
-const Suara = {
-  muted: (() => { try { return localStorage.getItem('bsm-suara') === 'off'; } catch (e) { return false; } })(),
-  state: 'idle', tok: 0, audio: null, ctx: null, ana: null, buf: null, rec: null,
-  level: 0, lastBoundary: 0, raf: 0, last: { text: '', audio: null }
-};
-function setMouth(v) { const m = $('#portal .mascot'); if (m) m.style.setProperty('--m', Number(v).toFixed(2)); }
-function updVoiceUI() {
-  const key = Suara.state === 'idle' ? (Suara.muted ? 'muted' : (!SPEECH_OK && !(Suara.last.audio) ? 'nosupport' : 'idle')) : Suara.state;
-  const st = $('#voiceStat'); if (st) { st.dataset.s = key; st.querySelector('span').textContent = STAT_TXT[key]; }
-  const m = $('#portal .mascot'); if (m) m.dataset.state = Suara.state;
-  const mb = $('#muteBtn'); if (mb) { mb.setAttribute('aria-pressed', String(Suara.muted)); mb.textContent = Suara.muted ? '🔇 Suara mati' : '🔊 Suara nyala'; }
-  const pb = $('#playBtn'); if (pb) pb.disabled = !Suara.last.text && !Suara.last.audio;
-  const rb = $('#micBtn'); if (rb) { rb.textContent = Suara.rec ? '⏹' : '🎤'; rb.setAttribute('aria-pressed', String(!!Suara.rec)); }
-}
+const Suara = { state: 'idle', tok: 0, audio: null, endCb: null, ctx: null, ana: null, buf: null, level: 0, lastBoundary: 0, raf: 0, endAt: 0 };
+const klem = (v, a, b) => Math.max(a, Math.min(b, v));
+function setMouth(v) { const m = mascotEl(); if (m) m.style.setProperty('--m', Number(v).toFixed(2)); }
+function updVoiceUI() { const m = mascotEl(); if (m) m.dataset.state = Suara.state; }
 function setState(s) {
-  Suara.state = s;
-  if (s === 'listening') { Mood.dengar = true; bicara('Aku dengerin, silakan bicara…', 25000); }
-  else if (Mood.dengar) { Mood.dengar = false; bicara(''); }
+  const prev = Suara.state; Suara.state = s;
   if (s === 'speaking' && !Suara.raf) Suara.raf = requestAnimationFrame(lipLoop);
   if (s !== 'speaking') setMouth(0);
+  if (s === 'idle' && (prev === 'speaking' || prev === 'thinking')) Suara.endAt = performance.now();
+  if (s !== 'idle' && s !== 'listening') obrolBerhentiDengar(); // mikrofon mati saat Milo berpikir atau bicara (hindari gema)
   updVoiceUI();
 }
 function lipLoop() {
@@ -861,144 +827,116 @@ function hentikanSuara() {
   Suara.tok++;
   try { if (SPEECH_OK) window.speechSynthesis.cancel(); } catch (e) {}
   if (Suara.audio) { try { Suara.audio.pause(); } catch (e) {} Suara.audio = null; }
+  if (Suara.endCb) { const f = Suara.endCb; Suara.endCb = null; f(false); }
   Suara.ana = null; Suara.buf = null;
-  if (Suara.rec) { try { Suara.rec.abort(); } catch (e) {} Suara.rec = null; }
   if (Suara.raf) { cancelAnimationFrame(Suara.raf); Suara.raf = 0; }
 }
+/* suara bawaan peramban: utamakan yang natural/neural, hindari suara Google yang datar */
 let suaraId = null;
 function pilihSuara() {
   if (!SPEECH_OK) return null;
   if (suaraId) return suaraId;
-  const vs = window.speechSynthesis.getVoices() || [];
-  suaraId = vs.find(v => /^id[-_]ID$/i.test(v.lang)) || vs.find(v => /^id/i.test(v.lang)) || null;
+  const vs = (window.speechSynthesis.getVoices() || []).filter(v => /^id([-_]|$)/i.test(v.lang));
+  const skor = v => (/natural|neural|online|premium|enhanced|wavenet/i.test(v.name) ? 4 : 0) + (/google/i.test(v.name) ? -2 : 0) + (v.localService ? 0 : 1);
+  suaraId = vs.sort((a, b) => skor(b) - skor(a))[0] || null;
   return suaraId;
 }
 if (SPEECH_OK) { try { window.speechSynthesis.onvoiceschanged = () => { suaraId = null; }; } catch (e) {} }
-function pecahUcap(t) {
-  const kal = String(t).match(/[^.!?]+[.!?]*/g) || [t];
-  const out = []; let cur = '';
-  for (const k of kal.map(x => x.trim()).filter(Boolean)) {
-    if ((cur + ' ' + k).length > 170 && cur) { out.push(cur); cur = k; } else cur = (cur ? cur + ' ' : '') + k;
-  }
-  if (cur) out.push(cur);
+function pecahKalimat(t) { // kalimat per kalimat; kalimat sangat pendek digabung ke sebelumnya
+  const k = (String(t).match(/[^.!?…]+[.!?…]*/g) || [String(t)]).map(x => x.trim()).filter(Boolean), out = [];
+  for (const s of k) { if (out.length && out[out.length - 1].length < 28) out[out.length - 1] += ' ' + s; else out.push(s); }
   return out;
 }
-function ucapWebSpeech(text, tok) {
-  if (!SPEECH_OK || !text) { setState('idle'); return; }
-  const bagian = pecahUcap(text); let i = 0;
-  const next = () => {
-    if (tok !== Suara.tok) return;
-    if (i >= bagian.length) { setState('idle'); return; }
-    const u = new window.SpeechSynthesisUtterance(bagian[i++]);
-    const gy = GAYA_SUARA[Mood.e] || {};
-    u.lang = 'id-ID'; u.rate = gy.r || 1; u.pitch = gy.p || 1.05; u.volume = gy.v || 1;
-    const v = pilihSuara(); if (v) u.voice = v;
-    u.onstart = () => { if (tok === Suara.tok) setState('speaking'); };
-    u.onboundary = () => { Suara.level = 1; Suara.lastBoundary = performance.now(); };
-    u.onend = next;
-    u.onerror = e => { if (e && (e.error === 'canceled' || e.error === 'interrupted')) return; next(); };
-    window.speechSynthesis.speak(u);
-  };
-  next();
-}
-function ucapAudio(a, text, tok) {
-  let el;
-  try { el = new Audio('data:' + a.mime + ';base64,' + a.data); } catch (e) { ucapWebSpeech(text, tok); return; }
-  Suara.audio = el;
-  try {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (AC) {
-      Suara.ctx = Suara.ctx || new AC();
-      const src = Suara.ctx.createMediaElementSource(el), an = Suara.ctx.createAnalyser();
-      an.fftSize = 512; src.connect(an); an.connect(Suara.ctx.destination);
-      Suara.ana = an; Suara.buf = new Uint8Array(an.fftSize);
-      if (Suara.ctx.state === 'suspended') Suara.ctx.resume();
-    }
-  } catch (e) { Suara.ana = null; Suara.buf = null; }
-  el.onplay = () => { if (tok === Suara.tok) setState('speaking'); };
-  el.onended = () => { if (tok === Suara.tok) setState('idle'); };
-  el.onerror = () => { if (tok === Suara.tok) { Suara.audio = null; Suara.ana = null; ucapWebSpeech(text, tok); } };
-  const p = el.play(); if (p && p.catch) p.catch(() => { if (tok === Suara.tok) { Suara.audio = null; Suara.ana = null; ucapWebSpeech(text, tok); } });
-}
-function ucapkan(text, audio) {
-  Suara.last = { text: text || '', audio: audio || null };
-  hentikanSuara();
-  if (Suara.muted || (!text && !audio)) { setState('idle'); return; }
-  const tok = Suara.tok;
-  if (audio) ucapAudio(audio, text, tok); else ucapWebSpeech(text, tok);
-  if (!SPEECH_OK && !audio) setState('idle');
-}
-function toggleMute() {
-  Suara.muted = !Suara.muted;
-  try { localStorage.setItem('bsm-suara', Suara.muted ? 'off' : 'on'); } catch (e) {}
-  if (Suara.muted) { hentikanSuara(); setState('idle'); } else updVoiceUI();
-}
-function putarSuara() {
-  if (!Suara.last.text && !Suara.last.audio) return;
-  if (Suara.muted) { Suara.muted = false; try { localStorage.setItem('bsm-suara', 'on'); } catch (e) {} }
-  ucapkan(Suara.last.text, Suara.last.audio);
-}
-function toggleMic(id) {
-  if (!SR) { toast('Perekaman suara tidak didukung peramban ini. Coba Chrome atau Edge.'); return; }
-  if (Suara.rec) { try { Suara.rec.stop(); } catch (e) {} return; }
-  hentikanSuara();
-  const inp = $('#askIn'); let hasil = '';
-  let rec;
-  try { rec = new SR(); } catch (e) { toast('Perekaman suara tidak bisa dimulai.'); return; }
-  rec.lang = 'id-ID'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
-  Suara.rec = rec;
-  rec.onresult = e => { let t = ''; for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript; hasil = t.trim(); if (inp) inp.value = hasil.slice(0, 500); };
-  rec.onerror = e => { const m = { 'not-allowed': 'Izin mikrofon ditolak. Aktifkan lewat ikon gembok di address bar.', 'service-not-allowed': 'Izin mikrofon ditolak.', 'no-speech': 'Tidak ada suara terdengar. Coba lagi.', 'audio-capture': 'Mikrofon tidak ditemukan.', 'network': 'Perekaman suara butuh koneksi internet.' }; toast(m[e && e.error] || 'Perekaman suara gagal.'); };
-  rec.onend = () => { if (Suara.rec === rec) Suara.rec = null; setState('idle'); const b = $('#askBtn'); if (hasil && inp && b && !b.disabled) askAI(id); };
-  try { rec.start(); setState('listening'); } catch (e) { Suara.rec = null; setState('idle'); }
-}
-
-/* ---------- Menulis jawaban di papan tulis ---------- */
-async function tulisJawaban(pertanyaan, jwb) {
-  const tok = ++askTok; boardSkip = false;
-  const body = $('#boardBody'); if (!body) return;
-  const box = document.createElement('div');
-  box.className = 'ask-board';
-  box.innerHTML = `<div class="board-q"><b>Pertanyaanmu:</b> ${esc(pertanyaan)}</div>`;
-  body.appendChild(box);
-  box.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
-  if (jwb.sketch.length) {
-    const sb = document.createElement('div');
-    sb.className = 'sketch-box';
-    sb.innerHTML = '<span class="stag">Sketsa</span><div class="sketch-host"></div>';
-    box.appendChild(sb);
-    drawSketch($('.sketch-host', sb), jwb.sketch, false);
+function pecahBicara(t) { // maks 3 potongan; potongan pertama pendek supaya suara cepat mulai
+  const out = []; let cur = '';
+  for (const s of pecahKalimat(t)) {
+    const lim = out.length === 0 ? 110 : 230;
+    if (cur && out.length < 2 && (cur + ' ' + s).length > lim) { out.push(cur); cur = s; } else cur = cur ? cur + ' ' + s : s;
   }
-  setEmosi(jwb.emosi, jwb.gerak, 9000);
-  if (jwb.reaksi) bicara(jwb.reaksi, 5500);
-  ucapkan(jwb.speech, jwb.audio); // suara dan maskot mulai bersamaan dengan tulisan
-  let nStep = 0;
-  for (const st of jwb.steps) {
-    if (tok !== askTok || !$('#boardBody')) return;
-    const tipe = st.tipe;
-    const label = tipe === 'langkah' ? 'Langkah ' + (++nStep) : TAG[tipe];
-    const teks = String(st.teks || '');
-    aksiLangkah({ ...st, tipe }, true);
-    const el = document.createElement('div');
-    el.className = 'step ' + tipe;
-    el.innerHTML = `<span class="stag">${label}</span><div class="stxt caret"></div>`;
-    box.appendChild(el);
-    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));
-    el.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
-    const t = $('.stxt', el);
-    if (boardSkip || reduceMotion) { t.textContent = teks; }
-    else {
-      const speed = tipe === 'coretan' ? 28 : 10;
-      for (let c = 1; c <= teks.length; c++) {
-        if (tok !== askTok || !$('#boardBody')) return;
-        if (boardSkip) { t.textContent = teks; break; }
-        t.textContent = teks.slice(0, c);
-        await new Promise(r => setTimeout(r, speed));
+  if (cur) out.push(cur.slice(0, 600));
+  return out;
+}
+function ucapWebSpeech(text, tok) { // resolve saat selesai (atau dibatalkan)
+  return new Promise(done => {
+    if (!SPEECH_OK || !text) { done(); return; }
+    const bagian = pecahKalimat(text); let i = 0;
+    const next = () => {
+      if (tok !== Suara.tok || i >= bagian.length) { done(); return; }
+      const kal = bagian[i++]; let lanjut = false, timer = 0;
+      const maju = () => { if (lanjut) return; lanjut = true; clearTimeout(timer); next(); };
+      const u = new window.SpeechSynthesisUtterance(kal);
+      const v = pilihSuara(); if (v) u.voice = v;
+      const gy = GAYA_SUARA[Mood.e] || {};
+      let r = gy.r || 1.06, p = gy.p || 1.12; // dasar dibuat lebih hidup daripada bawaan
+      if (/\?\s*$/.test(kal)) { p += .12; r -= .02; } else if (/!\s*$/.test(kal)) { p += .08; r += .07; }
+      r += (Math.random() - .5) * .08; p += (Math.random() - .5) * .1; // variasi kecil agar tidak monoton
+      u.lang = 'id-ID'; u.rate = klem(r, .6, 1.6); u.pitch = klem(p, .5, 2); u.volume = gy.v || 1;
+      u.onstart = () => { if (tok === Suara.tok) setState('speaking'); };
+      u.onboundary = () => { Suara.level = 1; Suara.lastBoundary = performance.now(); };
+      u.onend = maju;
+      u.onerror = e => { if (e && (e.error === 'canceled' || e.error === 'interrupted')) { lanjut = true; clearTimeout(timer); done(); return; } maju(); };
+      timer = setTimeout(maju, Math.max(2500, kal.length * 120 + 1500)); // pengaman bila peramban macet
+      try { window.speechSynthesis.speak(u); } catch (e) { maju(); }
+    };
+    next();
+  });
+}
+function putarAudio(a, tok) { // resolve true bila selesai diputar, false bila gagal
+  return new Promise(res => {
+    let el;
+    try { el = new Audio('data:' + a.mime + ';base64,' + a.data); } catch (e) { res(false); return; }
+    Suara.audio = el;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) {
+        Suara.ctx = Suara.ctx || new AC();
+        const src = Suara.ctx.createMediaElementSource(el), an = Suara.ctx.createAnalyser();
+        an.fftSize = 512; src.connect(an); an.connect(Suara.ctx.destination);
+        Suara.ana = an; Suara.buf = new Uint8Array(an.fftSize);
+        if (Suara.ctx.state === 'suspended') Suara.ctx.resume();
       }
-    }
-    t.classList.remove('caret');
-    await sleep(350);
+    } catch (e) { Suara.ana = null; Suara.buf = null; }
+    let selesai = false;
+    const end = ok => { if (selesai) return; selesai = true; if (Suara.endCb === end) Suara.endCb = null; res(ok); };
+    Suara.endCb = end;
+    el.onplay = () => { if (tok === Suara.tok) setState('speaking'); };
+    el.onended = () => end(true);
+    el.onerror = () => end(false);
+    const p = el.play(); if (p && p.catch) p.catch(() => end(false));
+  });
+}
+const ttsCache = new Map(); let ttsGagal = 0, ttsMati = 0;
+function ambilAudio(teks, emosi) { // audio server per potongan, diminta paralel; null = pakai suara peramban
+  if (!FB_ON() || !BSM_FB.tts || Date.now() < ttsMati) return Promise.resolve(null);
+  const key = emosi + '|' + teks;
+  if (ttsCache.has(key)) return ttsCache.get(key);
+  const p = Promise.race([
+    BSM_FB.tts(teks, emosi).then(r => cleanAudio(r && r.audio)),
+    new Promise(r => setTimeout(() => r(null), 9000))
+  ]).catch(() => null).then(a => {
+    if (!a) { ttsCache.delete(key); if (++ttsGagal >= 3) { ttsMati = Date.now() + 120000; ttsGagal = 0; } } else ttsGagal = 0;
+    return a;
+  });
+  ttsCache.set(key, p);
+  if (ttsCache.size > 60) ttsCache.delete(ttsCache.keys().next().value);
+  return p;
+}
+async function ucapkan(text) { // langsung bicara, tanpa tombol; potongan diputar berurutan
+  hentikanSuara();
+  text = String(text || '').trim();
+  const tok = Suara.tok;
+  if (!text) { setState('idle'); return; }
+  setState('thinking');
+  const bagian = pecahBicara(text), emosi = Mood.e;
+  const aud = bagian.map(b => ambilAudio(b, emosi));
+  for (let i = 0; i < bagian.length; i++) {
+    const a = await aud[i];
+    if (tok !== Suara.tok) return;
+    const ok = a ? await putarAudio(a, tok) : false;
+    if (tok !== Suara.tok) return;
+    if (!ok) { await ucapWebSpeech(bagian[i], tok); if (tok !== Suara.tok) return; }
   }
+  setState('idle');
 }
 
 const MASKOT_SVG = `<svg class="mascot" data-state="idle" data-emosi="netral" viewBox="0 0 120 140" aria-hidden="true" focusable="false">
@@ -1048,7 +986,7 @@ const GAYA_SUARA = {
   sedih: { r: .85, p: .8 }, kesal: { r: 1.05, p: .9 }, marah: { r: 1.2, p: .75 },
   kaget: { r: 1.2, p: 1.4 }, bingung: { r: .92, p: 1.1 }, malu: { r: .9, p: 1.25, v: .75 }, ngantuk: { r: .75, p: .8, v: .7 }
 };
-const mascotEl = () => $('#portal .mascot');
+const mascotEl = () => $('#portal .mascot') || $('#view-page .mascot');
 
 function pudar() { // emosi kembali netral setelah beberapa saat, kecuali sedang bicara/berpikir
   if (Suara.state === 'speaking' || Suara.state === 'thinking') { Mood.timer = setTimeout(pudar, 2500); return; }
@@ -1101,6 +1039,9 @@ function sapaMaskot(q) {
   else { setEmosi('senang', 'melambai', 5000); bicara('Halo! Colek aku kalau mau.', 5000); }
 }
 function colek() { // dicolek berkali-kali: kaget, geli, kesal, marah, lalu sedih
+  if (Obrol.aktif && (Suara.state === 'speaking' || Suara.state === 'thinking')) { // di halaman Milo: ketuk = menyela
+    hentikanSuara(); setState('idle'); setEmosi('senang', null, 3000); bicara('Oke, aku diam. Giliranmu!', 2800); touchIdle(); return;
+  }
   const now = Date.now();
   Mood.pokes = now - Mood.lastPoke > 6000 ? 1 : Mood.pokes + 1; Mood.lastPoke = now;
   touchIdle();
@@ -1108,13 +1049,13 @@ function colek() { // dicolek berkali-kali: kaget, geli, kesal, marah, lalu sedi
     ['kaget', 'melompat', 'Eh! Kaget aku.'],
     ['senang', 'melompat', 'Hehe, geli tau!'],
     ['kesal', 'menggeleng', 'Hei, jangan colek terus dong.'],
-    ['marah', 'menggeleng', 'Udah dibilangin! Kak Guru marah nih!'],
+    ['marah', 'menggeleng', 'Udah dibilangin! Milo marah nih!'],
     ['sedih', 'diam', 'Hiks… kok dicolek terus…']
   ];
   const r = R[Math.min(Mood.pokes, R.length) - 1];
   setEmosi(r[0], r[1], r[0] === 'sedih' ? 9000 : 5000);
   bicara(r[2], 3800);
-  if (!Suara.muted && SPEECH_OK && Suara.state === 'idle') { hentikanSuara(); ucapWebSpeech(r[2], Suara.tok); }
+  if (SPEECH_OK && Suara.state === 'idle') { hentikanSuara(); const tk = Suara.tok; ucapWebSpeech(r[2], tk).then(() => { if (tk === Suara.tok) setState('idle'); }); }
 }
 function touchIdle() { // ada aktivitas: batalkan kantuk, mulai hitung ulang
   clearTimeout(Mood.idleT);
@@ -1132,7 +1073,7 @@ function mascotStop() {
   Mood.e = 'netral'; Mood.dengar = false;
 }
 document.addEventListener('pointermove', ev => { // mata mengikuti kursor
-  if (Mood.raf || reduceMotion || !portal.innerHTML) return;
+  if (Mood.raf || reduceMotion || !mascotEl()) return;
   Mood.raf = requestAnimationFrame(() => {
     Mood.raf = 0;
     const m = mascotEl(); if (!m) return;
@@ -1145,8 +1086,223 @@ document.addEventListener('pointermove', ev => { // mata mengikuti kursor
   });
 }, { passive: true });
 
+/* =====================================================================
+   NGOBROL SAMA MILO (#/milo[/ID_SOAL]): halaman percakapan suara. Mikrofon dan suara selalu menyala;
+   Milo tahu catatan belajar siswa dan bebas menggambar di papan tulis.
+   ===================================================================== */
+const KEY_BELAJAR = 'bsm-belajar';
+function belajarSimpan() { // catat per soal: benar/salah/kosong, dipakai Milo untuk tahu di mana siswa kesulitan
+  const d = store.get(KEY_BELAJAR) || { v: 1, soal: {}, ujian: 0 };
+  d.ujian = (d.ujian || 0) + 1;
+  for (const q of S.qs) {
+    const a = S.ans[q.id], st = statusSoal(q, a);
+    const e = d.soal[q.id] || { j: q.jalur, s: q.subtes, tp: q.topik || '', b: 0, x: 0, k: 0 };
+    if (st === 'benar') e.b++; else if (st === 'salah') e.x++; else e.k++;
+    e.last = st; e.a = a || ''; e.t = Date.now();
+    d.soal[q.id] = e;
+  }
+  const ids = Object.keys(d.soal);
+  if (ids.length > 300) ids.sort((m, n) => d.soal[m].t - d.soal[n].t).slice(0, ids.length - 300).forEach(i => delete d.soal[i]);
+  store.set(KEY_BELAJAR, d);
+}
+function belajarProfil() {
+  const d = store.get(KEY_BELAJAR), es = d && d.soal ? Object.entries(d.soal) : [];
+  if (!es.length) return { teks: 'Belum ada riwayat ujian di perangkat ini.', lemah: [] };
+  let b = 0, x = 0, k = 0; const sub = {}, top = {};
+  for (const [, e] of es) {
+    b += e.b; x += e.x; k += e.k;
+    const sk = ((e.j || '') + ' ' + (e.s || '')).trim(), s1 = sub[sk] || (sub[sk] = { b: 0, t: 0 });
+    s1.b += e.b; s1.t += e.b + e.x + e.k;
+    const tp = e.tp || e.s || 'Umum', t1 = top[tp] || (top[tp] = { m: 0, t: 0 });
+    t1.m += e.x + e.k; t1.t += e.b + e.x + e.k;
+  }
+  const tot = Math.max(1, b + x + k);
+  const lemah = Object.entries(top).filter(([, v]) => v.m > 0).sort((p, q) => q[1].m - p[1].m || (q[1].m / q[1].t) - (p[1].m / p[1].t)).slice(0, 4);
+  const baru = es.filter(([, e]) => e.last === 'salah').sort((p, q) => q[1].t - p[1].t).slice(0, 5);
+  const baris = [
+    `- Total jawaban tercatat: ${tot}; benar ${b} (${Math.round(b / tot * 100)}%), salah ${x}, dilewati ${k}.`,
+    '- Ketepatan per subtes: ' + Object.entries(sub).map(([n, v]) => `${n} ${Math.round(v.b / Math.max(1, v.t) * 100)}% (${v.b}/${v.t})`).join('; ') + '.'
+  ];
+  if (lemah.length) baris.push('- Topik paling sering meleset: ' + lemah.map(([n, v]) => `${n} (${v.m} dari ${v.t})`).join('; ') + '.');
+  if (baru.length) {
+    baris.push('- Soal yang terakhir dijawab salah:');
+    for (const [id, e] of baru) { const q = BANK.find(z => z.id === id); baris.push(`  [${id}] ${e.tp || e.s}: "${q ? String(q.soal).replace(/\s+/g, ' ').slice(0, 90) : '?'}" dijawab ${e.a || '-'}${q ? ', kunci ' + q.kunci : ''}`); }
+  }
+  return { teks: baris.join('\n').slice(0, 1500), lemah: lemah.map(([n]) => n) };
+}
+
+const Obrol = { aktif: false, id: '', q: null, micOff: false, rec: null, tick: 0, tunda: 0, sibuk: false, riwayat: [], profil: '', lemah: [], izin: true, sesi: 0, papan: 0, mulai: false, gate: null };
+const bankSiap = async () => { for (let i = 0; i < 30 && !BANK.length; i++) await new Promise(r => setTimeout(r, 150)); };
+const setKamu = t => { const el = $('#obKamu'); if (el) el.textContent = t || ''; };
+
+async function obrolMulai(id) {
+  obrolStop();
+  const sesi = ++Obrol.sesi;
+  Object.assign(Obrol, { aktif: true, id: id || '', q: null, riwayat: [], sibuk: false, izin: true, mulai: false, tunda: 0 });
+  const host = $('#obBoard');
+  if (!FB_ON()) { if (host) host.innerHTML = '<div class="ob-hello"><b>Milo belum bisa dipanggil</b><p>Milo butuh koneksi ke server (Firebase). Periksa firebase-config.js.</p></div>'; return; }
+  await bankSiap();
+  if (!Obrol.aktif || sesi !== Obrol.sesi) return;
+  if (id) Obrol.q = BANK.find(x => x.id === id) || null;
+  const pf = belajarProfil(); Obrol.profil = pf.teks; Obrol.lemah = pf.lemah;
+  Mood.e = 'netral'; touchIdle();
+  document.addEventListener('visibilitychange', obrolVis);
+  Obrol.tick = setInterval(obrolTick, 500);
+  if (!SR) setTimeout(() => bicara('Peramban ini belum mendukung mikrofon, jadi ketik saja ya. Coba Chrome atau Edge untuk ngobrol pakai suara.', 9000), 4000);
+  const mulai = () => { if (!Obrol.aktif || sesi !== Obrol.sesi || Obrol.mulai) return; Obrol.mulai = true; bicara(''); obrolSapa(); };
+  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) { // peramban butuh satu ketukan sebelum suara boleh keluar
+    setEmosi('senang', 'melambai', 0);
+    bicara('Ketuk layar sekali ya, biar aku bisa ngomong!', 60000);
+    const h = () => { obrolLepasGate(); mulai(); };
+    Obrol.gate = h;
+    document.addEventListener('pointerdown', h, true); document.addEventListener('keydown', h, true);
+  } else mulai();
+}
+function obrolLepasGate() {
+  if (!Obrol.gate) return;
+  document.removeEventListener('pointerdown', Obrol.gate, true); document.removeEventListener('keydown', Obrol.gate, true);
+  Obrol.gate = null;
+}
+function obrolStop() {
+  if (!Obrol.aktif) return;
+  Obrol.aktif = false; Obrol.sesi++; Obrol.papan++;
+  clearInterval(Obrol.tick); obrolLepasGate();
+  document.removeEventListener('visibilitychange', obrolVis);
+  obrolBerhentiDengar(); hentikanSuara(); setState('idle'); mascotStop();
+}
+function obrolVis() { if (document.hidden) { obrolBerhentiDengar(); hentikanSuara(); if (Suara.state !== 'idle') setState('idle'); } }
+
+function obrolSapa() {
+  const q = Obrol.q, host = $('#obBoard'); if (!host) return;
+  let teks, emosi = 'senang', gerak = 'melambai';
+  if (q) {
+    const aS = S.ans && S.ans[q.id], st = aS ? statusSoal(q, aS) : 'kosong';
+    host.innerHTML = `<div class="board-q">${esc(q.soal)}${gambarHtml(q)}</div>`;
+    mathRender($('.board-q', host));
+    if (st === 'salah') { teks = `Halo! Aku Milo. Tadi kamu pilih ${aS}, ya? Nggak apa-apa, kita bedah bareng! Menurutmu, bagian mana yang bikin kamu ragu?`; emosi = 'semangat'; gerak = 'mengangguk'; }
+    else if (st === 'benar') { teks = 'Halo! Aku Milo. Kamu sudah benar di soal ini, keren! Mau aku jelaskan kenapa jawabannya begitu, atau ada yang masih bikin penasaran?'; emosi = 'bangga'; gerak = 'melompat'; }
+    else teks = 'Halo! Aku Milo. Ini soal yang mau kita bahas, ya? Ceritain dong, bagian mana yang bikin kamu bingung?';
+  } else {
+    host.innerHTML = '<div class="ob-hello"><b>Papan tulis Milo</b><p>Bilang atau ketik soal yang bikin kamu bingung. Milo akan menjelaskan sambil menggambar di sini.</p></div>';
+    teks = Obrol.lemah.length
+      ? `Halo! Aku Milo. Aku lihat kamu masih sering kepleset di ${Obrol.lemah[0]}. Mau kita bahas itu, atau ada soal lain yang bikin pusing? Bilang aja!`
+      : 'Halo! Aku Milo. Lagi belajar apa nih? Cerita aja soal yang bikin kamu pusing, nanti kita bedah bareng!';
+  }
+  setEmosi(emosi, gerak, 6000);
+  ucapkan(teks);
+}
+
+/* ---- mikrofon selalu mendengar (setengah-dupleks: mati saat Milo bicara) ---- */
+function obrolBerhentiDengar() {
+  const r = Obrol.rec; if (!r) return;
+  r._batal = true; Obrol.rec = null;
+  try { r.abort(); } catch (e) {}
+}
+function obrolTick() { obrolDengar(); }
+function obrolDengar() {
+  if (!SR || !Obrol.aktif || !Obrol.mulai || Obrol.micOff || Obrol.sibuk || Obrol.rec || !Obrol.izin || document.hidden) return;
+  if (Suara.state !== 'idle' || performance.now() - Suara.endAt < 700 || performance.now() < Obrol.tunda) return;
+  let rec; try { rec = new SR(); } catch (e) { return; }
+  rec.lang = 'id-ID'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+  Obrol.rec = rec; let hasil = '';
+  rec.onresult = e => {
+    let t = ''; for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
+    hasil = t.trim(); setKamu('🎤 ' + hasil);
+  };
+  rec.onerror = e => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { Obrol.izin = false; bicara('Izin mikrofon belum diberikan. Aktifkan lewat ikon gembok di address bar, atau ketik saja ya.', 9000); }
+    else if (e.error === 'audio-capture') { Obrol.izin = false; bicara('Mikrofon tidak ditemukan. Ketik saja ya.', 7000); }
+    else if (e.error === 'network') Obrol.tunda = performance.now() + 5000;
+  };
+  rec.onend = () => {
+    if (rec._batal) return;
+    if (Obrol.rec === rec) Obrol.rec = null;
+    if (Suara.state === 'listening') setState('idle');
+    if (hasil.length >= 2 && Obrol.aktif && !Obrol.sibuk) obrolKirim(hasil); else setKamu('');
+  };
+  try { rec.start(); setState('listening'); } catch (e) { Obrol.rec = null; Obrol.tunda = performance.now() + 2000; }
+}
+function obrolMicToggle() {
+  Obrol.micOff = !Obrol.micOff;
+  if (Obrol.micOff) { obrolBerhentiDengar(); if (Suara.state === 'listening') setState('idle'); setKamu(''); }
+  const b = $('#obMic'); if (b) { b.setAttribute('aria-pressed', String(Obrol.micOff)); b.textContent = Obrol.micOff ? '🔇' : '🎤'; b.setAttribute('aria-label', Obrol.micOff ? 'Nyalakan mikrofon' : 'Matikan mikrofon'); }
+  bicara(Obrol.micOff ? 'Mik dimatikan. Ketik saja ya.' : 'Mik nyala lagi, aku dengerin!', 2800);
+}
+
+/* ---- kirim pesan, dapat jawaban, tulis di papan, bicara ---- */
+function obrolKirimInput() { const i = $('#obIn'); if (!i) return; const v = i.value.trim(); if (!v) return; i.value = ''; obrolKirim(v); }
+function obrolKonteks() {
+  const q = Obrol.q; if (!q) return undefined;
+  const aS = S.ans && S.ans[q.id];
+  return { soal: q.soal, opsi: q.opsi, kunci: q.kunci, pembahasan: q.pembahasan, jawaban_siswa: aS || '', status_siswa: aS ? statusSoal(q, aS) : 'kosong' };
+}
+async function obrolKirim(teks) {
+  teks = String(teks || '').trim().slice(0, 500);
+  if (!teks || Obrol.sibuk || !Obrol.aktif) return;
+  const sesi = Obrol.sesi;
+  Obrol.sibuk = true; hentikanSuara(); obrolBerhentiDengar(); touchIdle();
+  setKamu('Kamu: ' + teks); setState('thinking');
+  const rl = reaksiLokal(teks);
+  if (rl) { setEmosi(rl[0], rl[1], 6000); bicara(rl[2], 4500); } else bicara('Hmm, bentar ya…', 8000);
+  try {
+    const r = await BSM_FB.tanyaAI(teks, obrolKonteks(), { profil: Obrol.profil, riwayat: Obrol.riwayat.slice(-8) });
+    if (!Obrol.aktif || sesi !== Obrol.sesi) return;
+    const j = jawabanDariServer(r);
+    Obrol.riwayat.push({ p: 'siswa', t: teks }, { p: 'milo', t: j.speech || '' });
+    if (Obrol.riwayat.length > 12) Obrol.riwayat = Obrol.riwayat.slice(-12);
+    Obrol.sibuk = false;
+    obrolTulis(teks, j);
+  } catch (e) {
+    if (!Obrol.aktif || sesi !== Obrol.sesi) return;
+    setState('idle'); setEmosi('sedih', null, 6000);
+    bicara((e && e.message) || 'Aduh, aku gagal menjawab. Coba lagi ya.', 8000);
+  } finally { if (sesi === Obrol.sesi) Obrol.sibuk = false; }
+}
+async function obrolTulis(pertanyaan, jwb) {
+  const tok = ++Obrol.papan; boardSkip = false;
+  const host = $('#obBoard'); if (!host) return;
+  host.innerHTML = `<div class="board-q"><b>Kamu:</b> ${esc(pertanyaan)}</div>`;
+  if (jwb.sketch.length) {
+    const sb = document.createElement('div');
+    sb.className = 'sketch-box';
+    sb.innerHTML = '<span class="stag">Sketsa</span><div class="sketch-host"></div>';
+    host.appendChild(sb);
+    drawSketch($('.sketch-host', sb), jwb.sketch, false);
+  }
+  setEmosi(jwb.emosi, jwb.gerak, 9000);
+  if (jwb.reaksi) bicara(jwb.reaksi, 5500);
+  if (jwb.speech) ucapkan(jwb.speech); else setState('idle'); // langsung bicara bersamaan dengan tulisan
+  let nStep = 0;
+  for (const st of jwb.steps) {
+    if (tok !== Obrol.papan || !$('#obBoard')) return;
+    const tipe = st.tipe;
+    const label = tipe === 'langkah' ? 'Langkah ' + (++nStep) : TAG[tipe];
+    const teks = String(st.teks || '');
+    aksiLangkah({ ...st, tipe }, true);
+    const el = document.createElement('div');
+    el.className = 'step ' + tipe;
+    el.innerHTML = `<span class="stag">${label}</span><div class="stxt caret"></div>`;
+    host.appendChild(el);
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));
+    el.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
+    const t = $('.stxt', el);
+    if (reduceMotion) t.textContent = teks;
+    else {
+      const speed = tipe === 'coretan' ? 24 : 9;
+      for (let c = 1; c <= teks.length; c++) {
+        if (tok !== Obrol.papan || !$('#obBoard')) return;
+        t.textContent = teks.slice(0, c);
+        await new Promise(r => setTimeout(r, speed));
+      }
+    }
+    t.classList.remove('caret');
+    await sleep(250);
+  }
+}
+
 async function playBoard(q) {
   const tok = ++boardTok; boardSkip = false; askTok++; hentikanSuara(); setState('idle');
+  ucapkan(narasiPelajaran(q)); // langsung bicara, tanpa tombol
   const body = $('#boardBody'); if (!body) return;
   body.innerHTML = `<div class="board-q">${esc(q.soal)}${gambarHtml(q)}</div>`;
   mathRender($('.board-q', body));
@@ -1368,6 +1524,19 @@ function pageHtml(a, b) {
     return shell(`${crumb('Panduan')}<h1>Panduan</h1><p class="lead">Pilih jalur untuk membaca panduannya.</p>
       <div class="grid grid-3">${['TKA', 'SNBT'].map(k => `<a class="card jalur-card" href="#/panduan/${k}">${jalurTop(k)}<p>${esc(JALUR[k].desk)}</p><span class="btn btn-primary">Buka panduan ${IC.panah}</span></a>`).join('')}</div>`);
   }
+  if (a === 'milo') return shell(`${crumb('Milo.ai')}<h1 class="ob-h1">Ngobrol sama Milo</h1>
+    <p class="lead ob-lead">Bicara atau ketik soal yang bikin kamu bingung. Milo tahu catatan belajarmu dan akan menjelaskan sambil menggambar.${S.result && b ? ' <button class="btn btn-ghost btn-sm" type="button" data-action="kembaliHasil">← Kembali ke hasil</button>' : ''}</p>
+    <div class="obrol">
+      <div class="obrol-board" id="obBoard" aria-live="polite"><div class="ob-hello"><b>Papan tulis Milo</b><p>Menyiapkan…</p></div></div>
+      <div class="obrol-side">
+        <div class="m-bubble" id="mBubble" role="status" aria-live="polite" hidden></div>
+        <button class="mascot-box ob-mascot" type="button" data-action="mascotPoke" aria-label="Milo. Ketuk untuk menyela atau mencolek">${MASKOT_SVG}</button>
+        <div class="ob-kamu" id="obKamu" aria-live="polite"></div>
+        <div class="ob-form"><input id="obIn" type="text" maxlength="500" autocomplete="off" placeholder="…atau ketik di sini" aria-label="Pesan untuk Milo">
+          <button class="btn btn-ghost btn-sm" id="obMic" type="button" data-action="obMic" aria-pressed="false" aria-label="Matikan mikrofon">🎤</button>
+          <button class="btn btn-primary btn-sm" type="button" data-action="obKirim">Kirim</button></div>
+      </div>
+    </div>`);
   if (a === 'premium') return shell(`${crumb('Premium')}<h1>Premium</h1><p class="lead">Mulai gratis, bayar hanya kalau kamu butuh. Punya kode promo? Masukkan di bawah.</p><div class="harga-mount"></div>`);
   if (a === 'daftar') return shell(`${crumb('Daftar')}<div class="card form-card"><h1>Daftar</h1><p class="lead" style="margin-bottom:18px">Buat akun untuk menyimpan riwayat skor di semua perangkat.</p>
     <label class="fld">Nama<input type="text" autocomplete="name" placeholder="Nama lengkap"></label>
@@ -1387,6 +1556,8 @@ function route() {
   closeModal(); closeMenus();
   const p = (location.hash || '').replace(/^#\/?/, '').split('/').filter(Boolean).map(x => { try { return decodeURIComponent(x); } catch (e) { return x; } });
   const a = p[0] || '', b = p[1] || '';
+  if (a === 'milo' && Obrol.aktif && Obrol.id === b && $('#obBoard')) { S.view = 'page'; render(false); return; } // route kedua setelah soal termuat
+  obrolStop();
   document.querySelectorAll('#mainMenu [data-nav]').forEach(el => {
     const on = el.dataset.nav === a;
     if (el.tagName === 'A') { if (on) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current'); }
@@ -1397,6 +1568,7 @@ function route() {
   views.page.innerHTML = pageHtml(a, b);
   renderHarga();
   render();
+  if (a === 'milo') obrolMulai(b);
 }
 const nav = h => { if (location.hash === h) route(); else location.hash = h; };
 
@@ -1404,6 +1576,7 @@ const nav = h => { if (location.hash === h) route(); else location.hash = h; };
    RENDER & EVENT
    ===================================================================== */
 function render(scroll = true) {
+  if (S.view !== 'page' && Obrol.aktif) obrolStop();
   Object.keys(views).forEach(k => { views[k].hidden = k !== S.view; });
   siteNav.hidden = S.view === 'exam';
   if (S.view === 'exam') views.exam.innerHTML = Exam();
@@ -1463,10 +1636,10 @@ document.addEventListener('click', e => {
     case 'wbReplay': { const q = BANK.find(x => x.id === d.id); if (q) playBoard(q); break; }
     case 'wbSkip': boardSkip = true; selesaiSketsa(); break;
     case 'mascotPoke': colek(); break;
-    case 'ttsMute': toggleMute(); break;
-    case 'ttsPlay': putarSuara(); break;
-    case 'mic': toggleMic(d.id); break;
-    case 'askAI': askAI(d.id); break;
+    case 'tanyaMilo': closeBoard(); nav('#/milo/' + encodeURIComponent(d.id)); break;
+    case 'obKirim': obrolKirimInput(); break;
+    case 'obMic': obrolMicToggle(); break;
+    case 'kembaliHasil': obrolStop(); history.replaceState(null, '', location.pathname + location.search); S.view = 'result'; render(false); break;
     case 'resume': resumeExam(); break;
     case 'dropResume': store.del(KEY_EXAM); renderExtras(); break;
     case 'clearHist': store.del(KEY_HIST); if (FB_ON()) BSM_FB.riwayatClear().catch(() => {}); renderExtras(); break;
@@ -1500,7 +1673,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'ArrowLeft') go(S.i - 1);
 });
 
-portal.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'askIn') { e.preventDefault(); const b = $('#askBtn'); if (b && !b.disabled) askAI(b.dataset.id); } });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'obIn') { e.preventDefault(); obrolKirimInput(); } });
 window.addEventListener('beforeunload', e => { if (S.view === 'exam') { e.preventDefault(); e.returnValue = ''; } });
 
 /* ---------- Mulai ---------- */
