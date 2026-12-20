@@ -17,14 +17,67 @@ const ORIGIN_DEFAULT = [
 
 const SYSTEM = [
   "Kamu adalah tutor di brosilomilo.id untuk persiapan TKA, SNBT, dan CPNS.",
-  "Jawab dalam Bahasa Indonesia, ringkas, ramah, dan langkah demi langkah.",
-  "Jika ada soal sebagai konteks, jelaskan cara berpikirnya, bukan hanya kuncinya.",
-  "Tulis rumus dalam teks biasa. Jangan mengarang fakta; jika tidak yakin, katakan terus terang.",
-  "Tolak permintaan di luar topik belajar dengan sopan."
+  "Jawab dalam Bahasa Indonesia, ramah, singkat, dan langkah demi langkah. Jelaskan cara berpikirnya, bukan hanya kuncinya.",
+  "Jangan mengarang fakta; jika tidak yakin, katakan terus terang. Tolak permintaan di luar topik belajar dengan sopan.",
+  "Balas HANYA dengan JSON valid (tanpa teks lain) berbentuk: {\"langkah\":[{\"tipe\":\"...\",\"teks\":\"...\"}]}.",
+  "Nilai tipe: langkah (penjelasan 1-2 kalimat), rumus (rumus atau konsep inti), coretan (hitungan ala coretan tangan, satu baris per perhitungan dipisah \\n, singkat), kesimpulan (jawaban akhir), gambar (sketsa).",
+  "Maksimal 7 langkah dan selalu akhiri dengan satu kesimpulan.",
+  "Semua teks harus polos: JANGAN memakai tanda **, *, #, backtick, tabel, atau LaTeX. Tulis rumus biasa, misalnya 2 × 3, x², 3/4, √9.",
+  "Pakai tipe gambar hanya jika sketsa benar-benar membantu (geometri, garis bilangan, diagram sederhana).",
+  "Untuk gambar, tambahkan field bentuk berisi daftar bentuk pada kanvas 300 lebar × 180 tinggi (x 0-300, y 0-180, titik 0,0 di kiri atas), maksimal 30 bentuk.",
+  "Bentuk yang boleh: {\"t\":\"garis\",\"x1\":0,\"y1\":0,\"x2\":0,\"y2\":0}, {\"t\":\"panah\",\"x1\":0,\"y1\":0,\"x2\":0,\"y2\":0}, {\"t\":\"persegi\",\"x\":0,\"y\":0,\"w\":0,\"h\":0}, {\"t\":\"lingkaran\",\"cx\":0,\"cy\":0,\"r\":0}, {\"t\":\"segitiga\",\"x1\":0,\"y1\":0,\"x2\":0,\"y2\":0,\"x3\":0,\"y3\":0}, {\"t\":\"titik\",\"x\":0,\"y\":0}, {\"t\":\"teks\",\"x\":0,\"y\":0,\"s\":\"label pendek\"}.",
+  "Contoh gambar: {\"tipe\":\"gambar\",\"teks\":\"Garis bilangan\",\"bentuk\":[{\"t\":\"panah\",\"x1\":20,\"y1\":90,\"x2\":280,\"y2\":90},{\"t\":\"teks\",\"x\":20,\"y\":115,\"s\":\"0\"}]}."
 ].join(" ");
 
 const potong = (v, n) => String(v == null ? "" : v).trim().slice(0, n);
 const hariWIB = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+
+/* ---------- Pembersih jawaban AI: teks polos + bentuk gambar yang aman ---------- */
+const TIPE_OK = ["langkah", "rumus", "coretan", "kesimpulan", "gambar"];
+const stripMd = s => String(s == null ? "" : s)
+  .replace(/```[a-z]*\n?/gi, "").replace(/\*\*|__|`/g, "")
+  .replace(/\*(\S[^*\n]*?)\*/g, "$1")
+  .replace(/^\s{0,3}#{1,6}\s*/gm, "").replace(/^\s*[*•]\s+/gm, "- ");
+const NUM = (v, lo, hi) => { v = Number(v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v * 10) / 10)) : 0; };
+function bersihBentuk(arr) {
+  const out = [];
+  for (const b of (Array.isArray(arr) ? arr : []).slice(0, 30)) {
+    if (!b || typeof b !== "object") continue;
+    const X = k => NUM(b[k], 0, 300), Y = k => NUM(b[k], 0, 180);
+    switch (b.t) {
+      case "garis": case "panah": out.push({ t: b.t, x1: X("x1"), y1: Y("y1"), x2: X("x2"), y2: Y("y2") }); break;
+      case "persegi": out.push({ t: "persegi", x: X("x"), y: Y("y"), w: NUM(b.w, 1, 300), h: NUM(b.h, 1, 180) }); break;
+      case "lingkaran": out.push({ t: "lingkaran", cx: X("cx"), cy: Y("cy"), r: NUM(b.r, 1, 150) }); break;
+      case "segitiga": out.push({ t: "segitiga", x1: X("x1"), y1: Y("y1"), x2: X("x2"), y2: Y("y2"), x3: X("x3"), y3: Y("y3") }); break;
+      case "titik": out.push({ t: "titik", x: X("x"), y: Y("y") }); break;
+      case "teks": { const t = stripMd(b.s).trim().slice(0, 24); if (t) out.push({ t: "teks", x: X("x"), y: Y("y"), s: t }); break; }
+    }
+  }
+  return out;
+}
+function bersihLangkah(arr) {
+  const out = [];
+  for (const st of (Array.isArray(arr) ? arr : []).slice(0, 10)) {
+    if (!st || typeof st !== "object") continue;
+    const tipe = TIPE_OK.includes(st.tipe) ? st.tipe : "langkah";
+    const teks = stripMd(st.teks).trim().slice(0, 700);
+    if (tipe === "gambar") {
+      const bentuk = bersihBentuk(st.bentuk);
+      if (bentuk.length) out.push({ tipe, teks, bentuk }); else if (teks) out.push({ tipe: "langkah", teks });
+    } else if (teks) out.push({ tipe, teks });
+  }
+  return out;
+}
+function urai(teksMentah) {
+  let t = String(teksMentah || "").trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "");
+  try {
+    const j = JSON.parse(t);
+    const l = bersihLangkah(Array.isArray(j) ? j : j && j.langkah);
+    if (l.length) return l;
+  } catch (e) {}
+  const polos = stripMd(teksMentah).trim();
+  return polos ? [{ tipe: "langkah", teks: polos.slice(0, 1500) }] : [];
+}
 
 /* ---------- Verifikasi ID token Firebase (login anonim tetap valid) ---------- */
 let jwksCache = null, jwksExp = 0;
@@ -123,7 +176,7 @@ module.exports = async (req, res) => {
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: SYSTEM }] },
         contents: [{ role: "user", parts: [{ text: prompt }] }],
-        generationConfig: { maxOutputTokens: 2048 }
+        generationConfig: { maxOutputTokens: 4096, responseMimeType: "application/json" }
       })
     });
     if (r.status === 429) return out(429, { error: "Jatah AI gratis sedang penuh. Coba lagi beberapa saat." });
@@ -134,9 +187,11 @@ module.exports = async (req, res) => {
       return out(502, { error: `Permintaan ditolak oleh layanan AI (kode ${r.status}, model ${MODEL}): ${String(msg).slice(0, 160)}` });
     }
     const j = await r.json();
-    const jawaban = ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).map(x => x.text || "").join("").trim();
-    if (!jawaban) return out(502, { error: "Model tidak mengembalikan jawaban." });
-    return out(200, { jawaban, model: MODEL });
+    const mentah = ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).map(x => x.text || "").join("").trim();
+    const langkah = urai(mentah);
+    if (!langkah.length) return out(502, { error: "Model tidak mengembalikan jawaban." });
+    const jawaban = langkah.map(l => l.teks).filter(Boolean).join("\n\n");
+    return out(200, { jawaban, langkah, model: MODEL });
   } catch (e) {
     return out(500, { error: "Terjadi kesalahan saat memproses permintaan." });
   }
