@@ -622,6 +622,8 @@ const TIPE_VALID = ['langkah', 'rumus', 'coretan', 'kesimpulan'];
 
 function openBoard(id) {
   const q = BANK.find(x => x.id === id); if (!q) return;
+  hentikanSuara();
+  Suara.last = { text: narasiPelajaran(q), audio: null };
   portal.innerHTML = `
   <div class="overlay" id="boardOv"><div class="board-modal" role="dialog" aria-modal="true" aria-label="Papan Tulis AI">
     <div class="board-bar">
@@ -633,12 +635,24 @@ function openBoard(id) {
       </div>
     </div>
     <div class="board-body" id="boardBody"></div>
+    <div class="voice-bar">
+      <div class="mascot-box">${MASKOT_SVG}</div>
+      <div class="voice-info">
+        <span class="vchip" id="voiceStat" data-s="idle" role="status" aria-live="polite"><i class="vdot"></i><span>Siap</span></span>
+        <div class="voice-btns">
+          <button class="board-btn" id="muteBtn" type="button" data-action="ttsMute" aria-pressed="false">🔊 Suara nyala</button>
+          <button class="board-btn" id="playBtn" type="button" data-action="ttsPlay">▶ Putar suara</button>
+        </div>
+      </div>
+    </div>
     ${FB_ON() ? `<div class="ask"><div class="ask-out" id="askOut" role="status" aria-live="polite"></div>
       <div class="ask-row"><input id="askIn" type="text" maxlength="500" autocomplete="off" placeholder="Tanya AI soal ini, mis. kenapa opsi D salah?" aria-label="Pertanyaan untuk Tanya AI">
+      ${SR ? `<button class="board-btn" id="micBtn" type="button" data-action="mic" data-id="${esc(q.id)}" aria-label="Rekam pertanyaan dengan suara" aria-pressed="false">🎤</button>` : ''}
       <button class="board-btn" id="askBtn" type="button" data-action="askAI" data-id="${esc(q.id)}">Kirim</button></div></div>` : ''}
   </div></div>`;
   document.body.style.overflow = 'hidden';
   trapOpen();
+  setState('idle');
   playBoard(q);
 }
 async function askAI(id) {
@@ -646,73 +660,286 @@ async function askAI(id) {
   const t = inp.value.trim(); if (!t) return;
   const q = BANK.find(x => x.id === id); if (!q) return;
   btn.disabled = true; out.textContent = 'Sedang berpikir…';
+  hentikanSuara(); setState('thinking');
   try {
     const r = await BSM_FB.tanyaAI(t, { soal: q.soal, opsi: q.opsi, kunci: q.kunci, pembahasan: q.pembahasan });
     out.textContent = ''; inp.value = '';
-    const steps = cleanSteps(r.langkah && r.langkah.length ? r.langkah : [{ tipe: 'langkah', teks: r.jawaban }]);
-    tulisJawaban(t, steps.length ? steps : [{ tipe: 'langkah', teks: stripMd(r.jawaban || 'Tidak ada jawaban.') }]);
-  } catch (e) { out.textContent = (e && e.message) || 'Gagal menghubungi Tanya AI.'; }
+    tulisJawaban(t, jawabanDariServer(r));
+  } catch (e) { out.textContent = (e && e.message) || 'Gagal menghubungi Tanya AI.'; setState('idle'); }
   btn.disabled = false;
 }
-function closeBoard() { boardTok++; askTok++; portal.innerHTML = ''; document.body.style.overflow = ''; restoreFocus(); }
+function closeBoard() { boardTok++; askTok++; hentikanSuara(); Suara.state = 'idle'; portal.innerHTML = ''; document.body.style.overflow = ''; restoreFocus(); }
 
-/* ---- Jawaban Tanya AI di papan tulis: teks polos + sketsa dari bentuk yang diizinkan ---- */
+/* =====================================================================
+   JAWABAN TANYA AI: teks polos + sketsa coretan + suara (TTS/rekam) + maskot
+   Model hanya mengirim DATA (teks dan daftar bentuk). Semua elemen SVG dibuat di sini
+   lewat whitelist tag dan atribut, tidak pernah memakai innerHTML dari model.
+   ===================================================================== */
 const stripMd = s => String(s == null ? '' : s)
   .replace(/```[a-z]*\n?/gi, '').replace(/\*\*|__|`/g, '')
   .replace(/\*(\S[^*\n]*?)\*/g, '$1')
   .replace(/^\s{0,3}#{1,6}\s*/gm, '').replace(/^\s*[*•]\s+/gm, '- ');
 const NUM = (v, lo, hi) => { v = Number(v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v * 10) / 10)) : 0; };
-function cleanBentuk(arr) {
-  const out = [];
-  for (const b of (Array.isArray(arr) ? arr : []).slice(0, 30)) {
-    if (!b || typeof b !== 'object') continue;
-    const X = k => NUM(b[k], 0, 300), Y = k => NUM(b[k], 0, 180);
-    switch (b.t) {
-      case 'garis': case 'panah': out.push({ t: b.t, x1: X('x1'), y1: Y('y1'), x2: X('x2'), y2: Y('y2') }); break;
-      case 'persegi': out.push({ t: 'persegi', x: X('x'), y: Y('y'), w: NUM(b.w, 1, 300), h: NUM(b.h, 1, 180) }); break;
-      case 'lingkaran': out.push({ t: 'lingkaran', cx: X('cx'), cy: Y('cy'), r: NUM(b.r, 1, 150) }); break;
-      case 'segitiga': out.push({ t: 'segitiga', x1: X('x1'), y1: Y('y1'), x2: X('x2'), y2: Y('y2'), x3: X('x3'), y3: Y('y3') }); break;
-      case 'titik': out.push({ t: 'titik', x: X('x'), y: Y('y') }); break;
-      case 'teks': { const t = stripMd(b.s).trim().slice(0, 24); if (t) out.push({ t: 'teks', x: X('x'), y: Y('y'), s: t }); break; }
-    }
-  }
-  return out;
-}
+const WARNA = ['ink', 'merah', 'hijau', 'biru', 'kuning'];
+const PATH_OK = /^[MmLlHhVvCcSsQqTtZz0-9\s,.\-]+$/;
+
 function cleanSteps(arr) {
   const out = [];
-  for (const st of (Array.isArray(arr) ? arr : []).slice(0, 10)) {
+  for (const st of (Array.isArray(arr) ? arr : []).slice(0, 8)) {
     if (!st || typeof st !== 'object') continue;
-    const tipe = TIPE_VALID.concat('gambar').includes(st.tipe) ? st.tipe : 'langkah';
+    const tipe = TIPE_VALID.includes(st.tipe) ? st.tipe : 'langkah';
     const teks = stripMd(st.teks).trim().slice(0, 700);
-    if (tipe === 'gambar') {
-      const bentuk = cleanBentuk(st.bentuk);
-      if (bentuk.length) out.push({ tipe, teks, bentuk }); else if (teks) out.push({ tipe: 'langkah', teks });
-    } else if (teks) out.push({ tipe, teks });
+    if (teks) out.push({ tipe, teks });
   }
   return out;
 }
-function svgGambar(bentuk, judul) {
-  const g = bentuk.map((b, i) => {
-    let s;
-    switch (b.t) {
-      case 'garis': s = `<line x1="${b.x1}" y1="${b.y1}" x2="${b.x2}" y2="${b.y2}"/>`; break;
-      case 'panah': {
-        const a = Math.atan2(b.y2 - b.y1, b.x2 - b.x1), L = 9;
-        const p = k => (b.x2 - L * Math.cos(a + k)).toFixed(1) + ' ' + (b.y2 - L * Math.sin(a + k)).toFixed(1);
-        s = `<path d="M${b.x1} ${b.y1}L${b.x2} ${b.y2}M${p(.45)}L${b.x2} ${b.y2}L${p(-.45)}"/>`; break;
-      }
-      case 'persegi': s = `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}"/>`; break;
-      case 'lingkaran': s = `<circle cx="${b.cx}" cy="${b.cy}" r="${b.r}"/>`; break;
-      case 'segitiga': s = `<polygon points="${b.x1},${b.y1} ${b.x2},${b.y2} ${b.x3},${b.y3}"/>`; break;
-      case 'titik': s = `<circle class="dot" cx="${b.x}" cy="${b.y}" r="3"/>`; break;
-      case 'teks': s = `<text x="${b.x}" y="${b.y}">${esc(b.s)}</text>`; break;
-      default: return '';
-    }
-    return `<g class="sh" style="animation-delay:${reduceMotion ? 0 : (i * 0.22).toFixed(2)}s">${s}</g>`;
-  }).join('');
-  return `<svg class="gsvg" viewBox="0 0 300 180" role="img" aria-label="${esc(judul || 'Sketsa')}">${g}</svg>`;
+function cleanPath(d) {
+  d = String(d == null ? '' : d).trim().slice(0, 600);
+  if (!d || !/^[Mm]/.test(d) || !PATH_OK.test(d)) return '';
+  const angka = d.match(/-?\d*\.?\d+/g) || [];
+  if (angka.length > 90 || angka.some(n => Math.abs(Number(n)) > 1000)) return '';
+  return d.replace(/\s+/g, ' ');
 }
-async function tulisJawaban(pertanyaan, steps) {
+function cleanSketch(sk) {
+  const arr = Array.isArray(sk) ? sk : sk && sk.items;
+  const items = [];
+  for (const it of (Array.isArray(arr) ? arr : []).slice(0, 40)) {
+    if (!it || typeof it !== 'object') continue;
+    const kind = String(it.kind || it.t || '');
+    const X = k => NUM(it[k], 0, 600), Y = k => NUM(it[k], 0, 320);
+    const warna = WARNA.includes(it.warna) ? it.warna : 'ink';
+    const label = stripMd(it.label).replace(/\s+/g, ' ').trim().slice(0, 30);
+    switch (kind) {
+      case 'path': { const d = cleanPath(it.d); if (d) items.push({ kind, d, label, warna }); break; }
+      case 'line': case 'arrow': items.push({ kind, x: X('x'), y: Y('y'), x2: X('x2'), y2: Y('y2'), label, warna }); break;
+      case 'circle': { const r = NUM(it.r, 2, 160); if (r >= 2) items.push({ kind, x: X('x'), y: Y('y'), r, label, warna }); break; }
+      case 'ellipse': { const rx = NUM(it.rx, 2, 300), ry = NUM(it.ry, 2, 160); if (rx >= 2 && ry >= 2) items.push({ kind, x: X('x'), y: Y('y'), rx, ry, label, warna }); break; }
+      case 'text': { const text = stripMd(it.text).replace(/\s+/g, ' ').trim().slice(0, 30); if (text) items.push({ kind, x: X('x'), y: Y('y'), text, label: '', warna }); break; }
+    }
+  }
+  return items;
+}
+function cleanAudio(a) {
+  if (!a || typeof a !== 'object') return null;
+  const mime = String(a.mime || '');
+  if (!/^audio\/(wav|x-wav|mpeg|mp3|ogg)$/.test(mime)) return null;
+  const data = String(a.data || '');
+  if (!data || data.length > 4000000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return null;
+  return { mime, data };
+}
+
+/* ---------- Ucapan: bersihkan simbol supaya enak dibacakan ---------- */
+const bersihUcap = t => stripMd(t)
+  .replace(/×/g, ' kali ').replace(/÷/g, ' dibagi ').replace(/=/g, ' sama dengan ').replace(/\+/g, ' tambah ')
+  .replace(/(\d)\s*[-−]\s*(\d)/g, '$1 kurang $2').replace(/²/g, ' kuadrat').replace(/³/g, ' pangkat tiga')
+  .replace(/√/g, ' akar ').replace(/%/g, ' persen').replace(/\s*[\r\n]+\s*/g, '. ')
+  .replace(/[<>*_#`~^|{}[\]]/g, ' ').replace(/\s{2,}/g, ' ').trim().slice(0, 900);
+function jawabanDariServer(r) {
+  let steps = cleanSteps(r && (r.steps || r.langkah));
+  if (!steps.length) { const p = stripMd(r && r.jawaban || '').trim(); steps = [{ tipe: 'langkah', teks: p || 'Tidak ada jawaban.' }]; }
+  const speech = bersihUcap(r && r.speech) || bersihUcap(steps.filter(s => s.tipe !== 'coretan').map(s => s.teks).join('. '));
+  return { steps, sketch: cleanSketch(r && r.sketch), speech, audio: cleanAudio(r && r.audio) };
+}
+function narasiPelajaran(q) {
+  const l = (q.langkah_ai || []).filter(s => s && s.tipe !== 'coretan').map(s => s.teks).join('. ');
+  return bersihUcap(l || q.pembahasan || '');
+}
+
+/* ---------- Sketsa: SVG dibuat dari whitelist, digambar bertahap (stroke-dashoffset) ---------- */
+const SVGNS = 'http://www.w3.org/2000/svg';
+function svgEl(tag, attrs) { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, String(attrs[k])); return e; }
+function pathBox(d) {
+  const n = (d.match(/-?\d*\.?\d+/g) || []).map(Number);
+  if (/[HhVvSsTt]/.test(d) || n.length < 4) return { cx: n[0] || 0, by: (n[1] || 0) + 20 };
+  const xs = [], ys = [];
+  for (let i = 0; i + 1 < n.length; i += 2) { xs.push(n[i]); ys.push(n[i + 1]); }
+  return { cx: (Math.min(...xs) + Math.max(...xs)) / 2, by: Math.max(...ys) + 22 };
+}
+function drawSketch(host, items, instant) {
+  host.textContent = '';
+  const svg = svgEl('svg', { viewBox: '-10 -10 620 340', class: 'sketch', role: 'img', 'aria-label': 'Sketsa papan tulis' });
+  host.appendChild(svg);
+  const els = [];
+  const add = (el, warna, kind) => { el.setAttribute('class', 'sk ' + kind + ' w-' + warna); svg.appendChild(el); els.push(el); return el; };
+  const lbl = (txt, x, y, warna) => { if (!txt) return; const t = svgEl('text', { x: NUM(x, -10, 610), y: NUM(y, 0, 330) }); t.textContent = txt; add(t, warna, 'txt lbl'); };
+  for (const it of items) {
+    const w = it.warna;
+    switch (it.kind) {
+      case 'path': { add(svgEl('path', { d: it.d }), w, 'stroke'); const b = pathBox(it.d); lbl(it.label, b.cx, b.by, w); break; }
+      case 'line': add(svgEl('line', { x1: it.x, y1: it.y, x2: it.x2, y2: it.y2 }), w, 'stroke'); lbl(it.label, (it.x + it.x2) / 2, Math.min(it.y, it.y2) - 10 + Math.abs(it.y2 - it.y) / 2, w); break;
+      case 'arrow': {
+        add(svgEl('line', { x1: it.x, y1: it.y, x2: it.x2, y2: it.y2 }), w, 'stroke');
+        const a = Math.atan2(it.y2 - it.y, it.x2 - it.x), L = 14;
+        const p = k => (it.x2 - L * Math.cos(a + k)).toFixed(1) + ' ' + (it.y2 - L * Math.sin(a + k)).toFixed(1);
+        add(svgEl('path', { d: `M${p(0.45)}L${it.x2} ${it.y2}L${p(-0.45)}` }), w, 'stroke');
+        lbl(it.label, (it.x + it.x2) / 2, (it.y + it.y2) / 2 - 12, w); break;
+      }
+      case 'circle': add(svgEl('circle', { cx: it.x, cy: it.y, r: it.r }), w, 'stroke'); lbl(it.label, it.x, it.y + it.r + 24, w); break;
+      case 'ellipse': add(svgEl('ellipse', { cx: it.x, cy: it.y, rx: it.rx, ry: it.ry }), w, 'stroke'); lbl(it.label, it.x, it.y + it.ry + 24, w); break;
+      case 'text': { const t = svgEl('text', { x: it.x, y: it.y }); t.textContent = it.text; add(t, w, 'txt'); break; }
+    }
+  }
+  if (instant || reduceMotion) return;
+  // jadwal goresan: garis digambar bertahap, teks muncul perlahan
+  const plan = els.map(el => {
+    let len = 0;
+    if (el.classList.contains('stroke') && typeof el.getTotalLength === 'function') { try { len = el.getTotalLength(); } catch (e) { len = 0; } }
+    return { el, len, dur: len > 0 ? Math.min(1100, Math.max(320, len * 5)) : 380 };
+  });
+  let total = plan.reduce((s, p) => s + p.dur * 0.85, 0);
+  const k = total > 9000 ? 9000 / total : 1;
+  let at = 0;
+  for (const p of plan) {
+    const dur = Math.round(p.dur * k), start = Math.round(at);
+    at += dur * 0.85;
+    if (p.len > 0) { p.el.style.strokeDasharray = p.len; p.el.style.strokeDashoffset = p.len; p.el.style.transition = `stroke-dashoffset ${dur}ms ease-out ${start}ms`; p.dur2 = dur; p.start = start; }
+    else { p.el.style.opacity = 0; p.el.style.transition = `opacity ${dur}ms ease ${start}ms`; }
+  }
+  svg.getBoundingClientRect(); // paksa reflow supaya transisi jalan
+  for (const p of plan) { if (p.len > 0) p.el.style.strokeDashoffset = 0; else p.el.style.opacity = 1; }
+  setTimeout(() => { for (const p of plan) { p.el.style.strokeDasharray = ''; p.el.style.strokeDashoffset = ''; p.el.style.transition = ''; p.el.style.opacity = ''; } }, at + 1300);
+}
+function selesaiSketsa() {
+  document.querySelectorAll('#portal .sketch .sk').forEach(el => { el.style.transition = 'none'; el.style.strokeDashoffset = '0'; el.style.opacity = '1'; });
+}
+
+/* ---------- Suara: audio server (jika ada) atau Web Speech (id-ID); rekam lewat SpeechRecognition ---------- */
+const SPEECH_OK = 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance !== 'undefined';
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const STAT_TXT = { idle: 'Siap', thinking: 'Berpikir…', speaking: 'Bicara…', listening: 'Merekam…', muted: 'Suara mati', nosupport: 'Suara tidak didukung' };
+const Suara = {
+  muted: (() => { try { return localStorage.getItem('bsm-suara') === 'off'; } catch (e) { return false; } })(),
+  state: 'idle', tok: 0, audio: null, ctx: null, ana: null, buf: null, rec: null,
+  level: 0, lastBoundary: 0, raf: 0, last: { text: '', audio: null }
+};
+function setMouth(v) { const m = $('#portal .mascot'); if (m) m.style.setProperty('--m', Number(v).toFixed(2)); }
+function updVoiceUI() {
+  const key = Suara.state === 'idle' ? (Suara.muted ? 'muted' : (!SPEECH_OK && !(Suara.last.audio) ? 'nosupport' : 'idle')) : Suara.state;
+  const st = $('#voiceStat'); if (st) { st.dataset.s = key; st.querySelector('span').textContent = STAT_TXT[key]; }
+  const m = $('#portal .mascot'); if (m) m.dataset.state = Suara.state;
+  const mb = $('#muteBtn'); if (mb) { mb.setAttribute('aria-pressed', String(Suara.muted)); mb.textContent = Suara.muted ? '🔇 Suara mati' : '🔊 Suara nyala'; }
+  const pb = $('#playBtn'); if (pb) pb.disabled = !Suara.last.text && !Suara.last.audio;
+  const rb = $('#micBtn'); if (rb) { rb.textContent = Suara.rec ? '⏹' : '🎤'; rb.setAttribute('aria-pressed', String(!!Suara.rec)); }
+}
+function setState(s) {
+  Suara.state = s;
+  if (s === 'speaking' && !Suara.raf) Suara.raf = requestAnimationFrame(lipLoop);
+  if (s !== 'speaking') setMouth(0);
+  updVoiceUI();
+}
+function lipLoop() {
+  Suara.raf = 0;
+  if (Suara.state !== 'speaking') { setMouth(0); return; }
+  let lv;
+  if (Suara.ana && Suara.buf) { // audio server: mulut mengikuti volume suara
+    Suara.ana.getByteTimeDomainData(Suara.buf);
+    let s = 0; for (let i = 0; i < Suara.buf.length; i++) { const x = (Suara.buf[i] - 128) / 128; s += x * x; }
+    lv = Math.min(1, Math.sqrt(s / Suara.buf.length) * 5);
+  } else { // Web Speech: denyut tiap kata + gerak lembut
+    const t = performance.now();
+    Suara.level *= 0.84;
+    lv = Math.max(Suara.level, 0.22 + 0.2 * Math.sin(t / 120));
+  }
+  setMouth(lv);
+  Suara.raf = requestAnimationFrame(lipLoop);
+}
+function hentikanSuara() {
+  Suara.tok++;
+  try { if (SPEECH_OK) window.speechSynthesis.cancel(); } catch (e) {}
+  if (Suara.audio) { try { Suara.audio.pause(); } catch (e) {} Suara.audio = null; }
+  Suara.ana = null; Suara.buf = null;
+  if (Suara.rec) { try { Suara.rec.abort(); } catch (e) {} Suara.rec = null; }
+  if (Suara.raf) { cancelAnimationFrame(Suara.raf); Suara.raf = 0; }
+}
+let suaraId = null;
+function pilihSuara() {
+  if (!SPEECH_OK) return null;
+  if (suaraId) return suaraId;
+  const vs = window.speechSynthesis.getVoices() || [];
+  suaraId = vs.find(v => /^id[-_]ID$/i.test(v.lang)) || vs.find(v => /^id/i.test(v.lang)) || null;
+  return suaraId;
+}
+if (SPEECH_OK) { try { window.speechSynthesis.onvoiceschanged = () => { suaraId = null; }; } catch (e) {} }
+function pecahUcap(t) {
+  const kal = String(t).match(/[^.!?]+[.!?]*/g) || [t];
+  const out = []; let cur = '';
+  for (const k of kal.map(x => x.trim()).filter(Boolean)) {
+    if ((cur + ' ' + k).length > 170 && cur) { out.push(cur); cur = k; } else cur = (cur ? cur + ' ' : '') + k;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+function ucapWebSpeech(text, tok) {
+  if (!SPEECH_OK || !text) { setState('idle'); return; }
+  const bagian = pecahUcap(text); let i = 0;
+  const next = () => {
+    if (tok !== Suara.tok) return;
+    if (i >= bagian.length) { setState('idle'); return; }
+    const u = new window.SpeechSynthesisUtterance(bagian[i++]);
+    u.lang = 'id-ID'; u.rate = 1; u.pitch = 1.05;
+    const v = pilihSuara(); if (v) u.voice = v;
+    u.onstart = () => { if (tok === Suara.tok) setState('speaking'); };
+    u.onboundary = () => { Suara.level = 1; Suara.lastBoundary = performance.now(); };
+    u.onend = next;
+    u.onerror = e => { if (e && (e.error === 'canceled' || e.error === 'interrupted')) return; next(); };
+    window.speechSynthesis.speak(u);
+  };
+  next();
+}
+function ucapAudio(a, text, tok) {
+  let el;
+  try { el = new Audio('data:' + a.mime + ';base64,' + a.data); } catch (e) { ucapWebSpeech(text, tok); return; }
+  Suara.audio = el;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) {
+      Suara.ctx = Suara.ctx || new AC();
+      const src = Suara.ctx.createMediaElementSource(el), an = Suara.ctx.createAnalyser();
+      an.fftSize = 512; src.connect(an); an.connect(Suara.ctx.destination);
+      Suara.ana = an; Suara.buf = new Uint8Array(an.fftSize);
+      if (Suara.ctx.state === 'suspended') Suara.ctx.resume();
+    }
+  } catch (e) { Suara.ana = null; Suara.buf = null; }
+  el.onplay = () => { if (tok === Suara.tok) setState('speaking'); };
+  el.onended = () => { if (tok === Suara.tok) setState('idle'); };
+  el.onerror = () => { if (tok === Suara.tok) { Suara.audio = null; Suara.ana = null; ucapWebSpeech(text, tok); } };
+  const p = el.play(); if (p && p.catch) p.catch(() => { if (tok === Suara.tok) { Suara.audio = null; Suara.ana = null; ucapWebSpeech(text, tok); } });
+}
+function ucapkan(text, audio) {
+  Suara.last = { text: text || '', audio: audio || null };
+  hentikanSuara();
+  if (Suara.muted || (!text && !audio)) { setState('idle'); return; }
+  const tok = Suara.tok;
+  if (audio) ucapAudio(audio, text, tok); else ucapWebSpeech(text, tok);
+  if (!SPEECH_OK && !audio) setState('idle');
+}
+function toggleMute() {
+  Suara.muted = !Suara.muted;
+  try { localStorage.setItem('bsm-suara', Suara.muted ? 'off' : 'on'); } catch (e) {}
+  if (Suara.muted) { hentikanSuara(); setState('idle'); } else updVoiceUI();
+}
+function putarSuara() {
+  if (!Suara.last.text && !Suara.last.audio) return;
+  if (Suara.muted) { Suara.muted = false; try { localStorage.setItem('bsm-suara', 'on'); } catch (e) {} }
+  ucapkan(Suara.last.text, Suara.last.audio);
+}
+function toggleMic(id) {
+  if (!SR) { toast('Perekaman suara tidak didukung peramban ini. Coba Chrome atau Edge.'); return; }
+  if (Suara.rec) { try { Suara.rec.stop(); } catch (e) {} return; }
+  hentikanSuara();
+  const inp = $('#askIn'); let hasil = '';
+  let rec;
+  try { rec = new SR(); } catch (e) { toast('Perekaman suara tidak bisa dimulai.'); return; }
+  rec.lang = 'id-ID'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+  Suara.rec = rec;
+  rec.onresult = e => { let t = ''; for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript; hasil = t.trim(); if (inp) inp.value = hasil.slice(0, 500); };
+  rec.onerror = e => { const m = { 'not-allowed': 'Izin mikrofon ditolak. Aktifkan lewat ikon gembok di address bar.', 'service-not-allowed': 'Izin mikrofon ditolak.', 'no-speech': 'Tidak ada suara terdengar. Coba lagi.', 'audio-capture': 'Mikrofon tidak ditemukan.', 'network': 'Perekaman suara butuh koneksi internet.' }; toast(m[e && e.error] || 'Perekaman suara gagal.'); };
+  rec.onend = () => { if (Suara.rec === rec) Suara.rec = null; setState('idle'); const b = $('#askBtn'); if (hasil && inp && b && !b.disabled) askAI(id); };
+  try { rec.start(); setState('listening'); } catch (e) { Suara.rec = null; setState('idle'); }
+}
+
+/* ---------- Menulis jawaban di papan tulis ---------- */
+async function tulisJawaban(pertanyaan, jwb) {
   const tok = ++askTok; boardSkip = false;
   const body = $('#boardBody'); if (!body) return;
   const box = document.createElement('div');
@@ -720,11 +947,19 @@ async function tulisJawaban(pertanyaan, steps) {
   box.innerHTML = `<div class="board-q"><b>Pertanyaanmu:</b> ${esc(pertanyaan)}</div>`;
   body.appendChild(box);
   box.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
+  if (jwb.sketch.length) {
+    const sb = document.createElement('div');
+    sb.className = 'sketch-box';
+    sb.innerHTML = '<span class="stag">Sketsa</span><div class="sketch-host"></div>';
+    box.appendChild(sb);
+    drawSketch($('.sketch-host', sb), jwb.sketch, false);
+  }
+  ucapkan(jwb.speech, jwb.audio); // suara dan maskot mulai bersamaan dengan tulisan
   let nStep = 0;
-  for (const st of steps) {
+  for (const st of jwb.steps) {
     if (tok !== askTok || !$('#boardBody')) return;
     const tipe = st.tipe;
-    const label = tipe === 'langkah' ? 'Langkah ' + (++nStep) : tipe === 'gambar' ? 'Gambar' : TAG[tipe];
+    const label = tipe === 'langkah' ? 'Langkah ' + (++nStep) : TAG[tipe];
     const teks = String(st.teks || '');
     const el = document.createElement('div');
     el.className = 'step ' + tipe;
@@ -744,13 +979,31 @@ async function tulisJawaban(pertanyaan, steps) {
       }
     }
     t.classList.remove('caret');
-    if (tipe === 'gambar') { el.insertAdjacentHTML('beforeend', svgGambar(st.bentuk, teks)); el.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' }); }
     await sleep(350);
   }
 }
 
+const MASKOT_SVG = `<svg class="mascot" data-state="idle" viewBox="0 0 120 140" aria-hidden="true" focusable="false">
+  <ellipse class="m-shadow" cx="60" cy="134" rx="30" ry="5"/>
+  <g class="m-ring"><circle cx="60" cy="56" r="46"/></g>
+  <g class="m-body">
+    <g class="m-arm-l"><path d="M34 96 Q16 104 20 120"/></g>
+    <rect class="m-torso" x="34" y="86" width="52" height="44" rx="18"/>
+    <g class="m-arm-r"><path d="M86 96 Q104 88 102 68"/><rect class="m-chalk" x="98" y="56" width="8" height="16" rx="2" transform="rotate(8 102 64)"/></g>
+    <g class="m-head">
+      <circle class="m-face" cx="60" cy="54" r="34"/>
+      <path class="m-hair" d="M26 50 Q28 18 60 18 Q92 18 94 50 Q78 34 60 36 Q42 34 26 50 Z"/>
+      <g class="m-eyes"><ellipse cx="47" cy="56" rx="4" ry="5"/><ellipse cx="73" cy="56" rx="4" ry="5"/></g>
+      <circle class="m-cheek" cx="38" cy="68" r="5"/><circle class="m-cheek" cx="82" cy="68" r="5"/>
+      <path class="m-smile" d="M50 70 Q60 78 70 70"/>
+      <ellipse class="m-mouth" cx="60" cy="72" rx="9" ry="7"/>
+    </g>
+  </g>
+  <g class="m-dots"><circle cx="96" cy="22" r="3"/><circle cx="106" cy="16" r="3"/><circle cx="116" cy="10" r="3"/></g>
+</svg>`;
+
 async function playBoard(q) {
-  const tok = ++boardTok; boardSkip = false; askTok++;
+  const tok = ++boardTok; boardSkip = false; askTok++; hentikanSuara(); setState('idle');
   const body = $('#boardBody'); if (!body) return;
   body.innerHTML = `<div class="board-q">${esc(q.soal)}${gambarHtml(q)}</div>`;
   mathRender($('.board-q', body));
@@ -1064,7 +1317,10 @@ document.addEventListener('click', e => {
     case 'wb': openBoard(d.id); break;
     case 'wbClose': closeBoard(); break;
     case 'wbReplay': { const q = BANK.find(x => x.id === d.id); if (q) playBoard(q); break; }
-    case 'wbSkip': boardSkip = true; break;
+    case 'wbSkip': boardSkip = true; selesaiSketsa(); break;
+    case 'ttsMute': toggleMute(); break;
+    case 'ttsPlay': putarSuara(); break;
+    case 'mic': toggleMic(d.id); break;
     case 'askAI': askAI(d.id); break;
     case 'resume': resumeExam(); break;
     case 'dropResume': store.del(KEY_EXAM); renderExtras(); break;
