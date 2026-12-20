@@ -1180,7 +1180,7 @@ function miloMulai(id) {
 function miloIzin() {
   if (!SR) { Milo.izin = false; toast('Peramban ini belum mendukung mikrofon. Ketik lewat ikon chat, atau pakai Chrome/Edge.'); return; }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { Milo.izin = true; miloLanjut(); return; }
-  navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(st => { if (!Milo.aktif) { st.getTracks().forEach(t => t.stop()); return; } vadStop(); Milo.stream = st; vadMulai(st); Milo.izin = true; miloLanjut(); })
+  navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(st => { if (!Milo.aktif) { st.getTracks().forEach(t => t.stop()); return; } vadStop(); Milo.stream = st; if (store.get('bsm-vad') === '1') vadMulai(st); Milo.izin = true; miloLanjut(); })
     .catch(() => { if (!Milo.aktif) return; Milo.izin = false; Milo.tolakMic = true; miloKetik(); toast('Izin mikrofon ditolak. Aktifkan lewat ikon gembok di address bar, atau ketik pertanyaanmu.'); });
 }
 function miloAwal() {
@@ -1194,10 +1194,9 @@ const kataNorm = t => String(t || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ')
 const kataSet = t => new Set(kataNorm(t));
 function kemungkinanBarge(t) { // true bila yang terdengar kata-kata baru, bukan kata-kata yang sedang Milo ucapkan
   const k = kataNorm(t); if (!k.length) return false;
-  if (k.some(w => KATA_POTONG.has(w))) return true; // 'stop', 'tunggu', 'bentar': langsung potong
   const baru = k.filter(w => !Milo.say.has(w));
-  if (k.length === 1) return baru.length === 1 && k[0].length >= 4;
-  return baru.length >= 2 && baru.length / k.length >= 0.34;
+  if (k.length <= 3 && k.some(w => KATA_POTONG.has(w) && !Milo.say.has(w))) return true; // 'stop', 'tunggu', 'bentar' (kata itu bukan bagian ucapan Milo)
+  return baru.length >= 4 && baru.length / k.length >= 0.7; // kalimat panjang yang hampir seluruhnya kata baru
 }
 function buangGema(t) { // buang awalan yang jelas gema suara Milo (3 kata berturut-turut atau lebih)
   const k = String(t).trim().split(/\s+/).filter(Boolean); let i = 0;
@@ -1223,8 +1222,8 @@ function vadMulai(stream) {
       Milo.vadRaf = 0; if (!Milo.aktif || !Milo.vadCtx) return;
       if (Suara.state === 'speaking' && !Milo.micOff) {
         an.getByteTimeDomainData(buf); let sum = 0; for (let i = 0; i < buf.length; i++) { const x = (buf[i] - 128) / 128; sum += x * x; }
-        const rms = Math.sqrt(sum / buf.length), amb = Math.max(0.09, 0.05 + Suara.out * 0.35);
-        if (rms > amb) { if (!sejak) sejak = performance.now(); else if (performance.now() - sejak > 450 && performance.now() - Milo.vadMulai > 900) { sejak = 0; potongMilo(); } } else sejak = 0;
+        const rms = Math.sqrt(sum / buf.length), amb = Math.max(0.2, 0.12 + Suara.out * 0.8);
+        if (rms > amb) { if (!sejak) sejak = performance.now(); else if (performance.now() - sejak > 700 && performance.now() - Milo.vadMulai > 900) { sejak = 0; potongMilo(); } } else sejak = 0;
       } else sejak = 0;
       Milo.vadRaf = requestAnimationFrame(loop);
     };
