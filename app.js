@@ -615,7 +615,7 @@ function Result() {
 /* =====================================================================
    PAPAN TULIS AI (simulasi dari field langkah_ai)
    ===================================================================== */
-let boardTok = 0, boardSkip = false;
+let boardTok = 0, boardSkip = false, askTok = 0;
 const sleep = ms => new Promise(r => setTimeout(r, boardSkip || reduceMotion ? 0 : ms));
 const TAG = { rumus: 'Rumus / Konsep', coretan: 'Coretan', kesimpulan: 'Kesimpulan' };
 const TIPE_VALID = ['langkah', 'rumus', 'coretan', 'kesimpulan'];
@@ -648,14 +648,109 @@ async function askAI(id) {
   btn.disabled = true; out.textContent = 'Sedang berpikir…';
   try {
     const r = await BSM_FB.tanyaAI(t, { soal: q.soal, opsi: q.opsi, kunci: q.kunci, pembahasan: q.pembahasan });
-    out.textContent = r.jawaban; inp.value = '';
+    out.textContent = ''; inp.value = '';
+    const steps = cleanSteps(r.langkah && r.langkah.length ? r.langkah : [{ tipe: 'langkah', teks: r.jawaban }]);
+    tulisJawaban(t, steps.length ? steps : [{ tipe: 'langkah', teks: stripMd(r.jawaban || 'Tidak ada jawaban.') }]);
   } catch (e) { out.textContent = (e && e.message) || 'Gagal menghubungi Tanya AI.'; }
   btn.disabled = false;
 }
-function closeBoard() { boardTok++; portal.innerHTML = ''; document.body.style.overflow = ''; restoreFocus(); }
+function closeBoard() { boardTok++; askTok++; portal.innerHTML = ''; document.body.style.overflow = ''; restoreFocus(); }
+
+/* ---- Jawaban Tanya AI di papan tulis: teks polos + sketsa dari bentuk yang diizinkan ---- */
+const stripMd = s => String(s == null ? '' : s)
+  .replace(/```[a-z]*\n?/gi, '').replace(/\*\*|__|`/g, '')
+  .replace(/\*(\S[^*\n]*?)\*/g, '$1')
+  .replace(/^\s{0,3}#{1,6}\s*/gm, '').replace(/^\s*[*•]\s+/gm, '- ');
+const NUM = (v, lo, hi) => { v = Number(v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v * 10) / 10)) : 0; };
+function cleanBentuk(arr) {
+  const out = [];
+  for (const b of (Array.isArray(arr) ? arr : []).slice(0, 30)) {
+    if (!b || typeof b !== 'object') continue;
+    const X = k => NUM(b[k], 0, 300), Y = k => NUM(b[k], 0, 180);
+    switch (b.t) {
+      case 'garis': case 'panah': out.push({ t: b.t, x1: X('x1'), y1: Y('y1'), x2: X('x2'), y2: Y('y2') }); break;
+      case 'persegi': out.push({ t: 'persegi', x: X('x'), y: Y('y'), w: NUM(b.w, 1, 300), h: NUM(b.h, 1, 180) }); break;
+      case 'lingkaran': out.push({ t: 'lingkaran', cx: X('cx'), cy: Y('cy'), r: NUM(b.r, 1, 150) }); break;
+      case 'segitiga': out.push({ t: 'segitiga', x1: X('x1'), y1: Y('y1'), x2: X('x2'), y2: Y('y2'), x3: X('x3'), y3: Y('y3') }); break;
+      case 'titik': out.push({ t: 'titik', x: X('x'), y: Y('y') }); break;
+      case 'teks': { const t = stripMd(b.s).trim().slice(0, 24); if (t) out.push({ t: 'teks', x: X('x'), y: Y('y'), s: t }); break; }
+    }
+  }
+  return out;
+}
+function cleanSteps(arr) {
+  const out = [];
+  for (const st of (Array.isArray(arr) ? arr : []).slice(0, 10)) {
+    if (!st || typeof st !== 'object') continue;
+    const tipe = TIPE_VALID.concat('gambar').includes(st.tipe) ? st.tipe : 'langkah';
+    const teks = stripMd(st.teks).trim().slice(0, 700);
+    if (tipe === 'gambar') {
+      const bentuk = cleanBentuk(st.bentuk);
+      if (bentuk.length) out.push({ tipe, teks, bentuk }); else if (teks) out.push({ tipe: 'langkah', teks });
+    } else if (teks) out.push({ tipe, teks });
+  }
+  return out;
+}
+function svgGambar(bentuk, judul) {
+  const g = bentuk.map((b, i) => {
+    let s;
+    switch (b.t) {
+      case 'garis': s = `<line x1="${b.x1}" y1="${b.y1}" x2="${b.x2}" y2="${b.y2}"/>`; break;
+      case 'panah': {
+        const a = Math.atan2(b.y2 - b.y1, b.x2 - b.x1), L = 9;
+        const p = k => (b.x2 - L * Math.cos(a + k)).toFixed(1) + ' ' + (b.y2 - L * Math.sin(a + k)).toFixed(1);
+        s = `<path d="M${b.x1} ${b.y1}L${b.x2} ${b.y2}M${p(.45)}L${b.x2} ${b.y2}L${p(-.45)}"/>`; break;
+      }
+      case 'persegi': s = `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}"/>`; break;
+      case 'lingkaran': s = `<circle cx="${b.cx}" cy="${b.cy}" r="${b.r}"/>`; break;
+      case 'segitiga': s = `<polygon points="${b.x1},${b.y1} ${b.x2},${b.y2} ${b.x3},${b.y3}"/>`; break;
+      case 'titik': s = `<circle class="dot" cx="${b.x}" cy="${b.y}" r="3"/>`; break;
+      case 'teks': s = `<text x="${b.x}" y="${b.y}">${esc(b.s)}</text>`; break;
+      default: return '';
+    }
+    return `<g class="sh" style="animation-delay:${reduceMotion ? 0 : (i * 0.22).toFixed(2)}s">${s}</g>`;
+  }).join('');
+  return `<svg class="gsvg" viewBox="0 0 300 180" role="img" aria-label="${esc(judul || 'Sketsa')}">${g}</svg>`;
+}
+async function tulisJawaban(pertanyaan, steps) {
+  const tok = ++askTok; boardSkip = false;
+  const body = $('#boardBody'); if (!body) return;
+  const box = document.createElement('div');
+  box.className = 'ask-board';
+  box.innerHTML = `<div class="board-q"><b>Pertanyaanmu:</b> ${esc(pertanyaan)}</div>`;
+  body.appendChild(box);
+  box.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
+  let nStep = 0;
+  for (const st of steps) {
+    if (tok !== askTok || !$('#boardBody')) return;
+    const tipe = st.tipe;
+    const label = tipe === 'langkah' ? 'Langkah ' + (++nStep) : tipe === 'gambar' ? 'Gambar' : TAG[tipe];
+    const teks = String(st.teks || '');
+    const el = document.createElement('div');
+    el.className = 'step ' + tipe;
+    el.innerHTML = `<span class="stag">${label}</span><div class="stxt caret"></div>`;
+    box.appendChild(el);
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));
+    el.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
+    const t = $('.stxt', el);
+    if (boardSkip || reduceMotion) { t.textContent = teks; }
+    else {
+      const speed = tipe === 'coretan' ? 28 : 10;
+      for (let c = 1; c <= teks.length; c++) {
+        if (tok !== askTok || !$('#boardBody')) return;
+        if (boardSkip) { t.textContent = teks; break; }
+        t.textContent = teks.slice(0, c);
+        await new Promise(r => setTimeout(r, speed));
+      }
+    }
+    t.classList.remove('caret');
+    if (tipe === 'gambar') { el.insertAdjacentHTML('beforeend', svgGambar(st.bentuk, teks)); el.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' }); }
+    await sleep(350);
+  }
+}
 
 async function playBoard(q) {
-  const tok = ++boardTok; boardSkip = false;
+  const tok = ++boardTok; boardSkip = false; askTok++;
   const body = $('#boardBody'); if (!body) return;
   body.innerHTML = `<div class="board-q">${esc(q.soal)}${gambarHtml(q)}</div>`;
   mathRender($('.board-q', body));
