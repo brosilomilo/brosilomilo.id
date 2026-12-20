@@ -636,8 +636,9 @@ function openBoard(id) {
     </div>
     <div class="board-body" id="boardBody"></div>
     <div class="voice-bar">
-      <div class="mascot-box">${MASKOT_SVG}</div>
+      <button class="mascot-box" type="button" data-action="mascotPoke" aria-label="Colek Kak Guru">${MASKOT_SVG}</button>
       <div class="voice-info">
+        <div class="m-bubble" id="mBubble" role="status" aria-live="polite" hidden></div>
         <span class="vchip" id="voiceStat" data-s="idle" role="status" aria-live="polite"><i class="vdot"></i><span>Siap</span></span>
         <div class="voice-btns">
           <button class="board-btn" id="muteBtn" type="button" data-action="ttsMute" aria-pressed="false">🔊 Suara nyala</button>
@@ -653,6 +654,7 @@ function openBoard(id) {
   document.body.style.overflow = 'hidden';
   trapOpen();
   setState('idle');
+  sapaMaskot(q);
   playBoard(q);
 }
 async function askAI(id) {
@@ -660,15 +662,17 @@ async function askAI(id) {
   const t = inp.value.trim(); if (!t) return;
   const q = BANK.find(x => x.id === id); if (!q) return;
   btn.disabled = true; out.textContent = 'Sedang berpikir…';
-  hentikanSuara(); setState('thinking');
+  hentikanSuara(); setState('thinking'); touchIdle();
+  const rl = reaksiLokal(t); if (rl) { setEmosi(rl[0], rl[1], 6000); bicara(rl[2], 4500); }
   try {
-    const r = await BSM_FB.tanyaAI(t, { soal: q.soal, opsi: q.opsi, kunci: q.kunci, pembahasan: q.pembahasan });
+    const aS = S.ans && S.ans[q.id];
+    const r = await BSM_FB.tanyaAI(t, { soal: q.soal, opsi: q.opsi, kunci: q.kunci, pembahasan: q.pembahasan, jawaban_siswa: aS || '', status_siswa: aS ? statusSoal(q, aS) : 'kosong' });
     out.textContent = ''; inp.value = '';
     tulisJawaban(t, jawabanDariServer(r));
-  } catch (e) { out.textContent = (e && e.message) || 'Gagal menghubungi Tanya AI.'; setState('idle'); }
+  } catch (e) { out.textContent = (e && e.message) || 'Gagal menghubungi Tanya AI.'; setState('idle'); setEmosi('sedih', null, 6000); bicara('Aduh, aku gagal menjawab. Coba lagi ya.', 5000); }
   btn.disabled = false;
 }
-function closeBoard() { boardTok++; askTok++; hentikanSuara(); Suara.state = 'idle'; portal.innerHTML = ''; document.body.style.overflow = ''; restoreFocus(); }
+function closeBoard() { boardTok++; askTok++; hentikanSuara(); mascotStop(); Suara.state = 'idle'; portal.innerHTML = ''; document.body.style.overflow = ''; restoreFocus(); }
 
 /* =====================================================================
    JAWABAN TANYA AI: teks polos + sketsa coretan + suara (TTS/rekam) + maskot
@@ -682,6 +686,10 @@ const stripMd = s => String(s == null ? '' : s)
 const NUM = (v, lo, hi) => { v = Number(v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v * 10) / 10)) : 0; };
 const WARNA = ['ink', 'merah', 'hijau', 'biru', 'kuning'];
 const PATH_OK = /^[MmLlHhVvCcSsQqTtZz0-9\s,.\-]+$/;
+const EMOSI = ['netral', 'senang', 'sedih', 'kesal', 'marah', 'kaget', 'bingung', 'bangga', 'semangat', 'malu', 'ngantuk'];
+const GERAK = ['diam', 'melambai', 'mengangguk', 'menggeleng', 'melompat', 'menunjuk'];
+const pilihE = (v, d) => { v = String(v == null ? '' : v).toLowerCase().trim(); return EMOSI.includes(v) ? v : d; };
+const pilihG = (v, d) => { v = String(v == null ? '' : v).toLowerCase().trim(); return GERAK.includes(v) ? v : d; };
 
 function cleanSteps(arr) {
   const out = [];
@@ -689,7 +697,7 @@ function cleanSteps(arr) {
     if (!st || typeof st !== 'object') continue;
     const tipe = TIPE_VALID.includes(st.tipe) ? st.tipe : 'langkah';
     const teks = stripMd(st.teks).trim().slice(0, 700);
-    if (teks) out.push({ tipe, teks });
+    if (teks) out.push({ tipe, teks, emosi: pilihE(st.emosi, ''), gerak: pilihG(st.gerak, '') });
   }
   return out;
 }
@@ -738,7 +746,11 @@ function jawabanDariServer(r) {
   let steps = cleanSteps(r && (r.steps || r.langkah));
   if (!steps.length) { const p = stripMd(r && r.jawaban || '').trim(); steps = [{ tipe: 'langkah', teks: p || 'Tidak ada jawaban.' }]; }
   const speech = bersihUcap(r && r.speech) || bersihUcap(steps.filter(s => s.tipe !== 'coretan').map(s => s.teks).join('. '));
-  return { steps, sketch: cleanSketch(r && r.sketch), speech, audio: cleanAudio(r && r.audio) };
+  return {
+    steps, sketch: cleanSketch(r && r.sketch), speech, audio: cleanAudio(r && r.audio),
+    emosi: pilihE(r && r.emosi, 'netral'), gerak: pilihG(r && r.gerak, 'diam'),
+    reaksi: stripMd((r && r.reaksi) || '').replace(/\s+/g, ' ').trim().slice(0, 60)
+  };
 }
 function narasiPelajaran(q) {
   const l = (q.langkah_ai || []).filter(s => s && s.tipe !== 'coretan').map(s => s.teks).join('. ');
@@ -823,6 +835,8 @@ function updVoiceUI() {
 }
 function setState(s) {
   Suara.state = s;
+  if (s === 'listening') { Mood.dengar = true; bicara('Aku dengerin, silakan bicara…', 25000); }
+  else if (Mood.dengar) { Mood.dengar = false; bicara(''); }
   if (s === 'speaking' && !Suara.raf) Suara.raf = requestAnimationFrame(lipLoop);
   if (s !== 'speaking') setMouth(0);
   updVoiceUI();
@@ -876,7 +890,8 @@ function ucapWebSpeech(text, tok) {
     if (tok !== Suara.tok) return;
     if (i >= bagian.length) { setState('idle'); return; }
     const u = new window.SpeechSynthesisUtterance(bagian[i++]);
-    u.lang = 'id-ID'; u.rate = 1; u.pitch = 1.05;
+    const gy = GAYA_SUARA[Mood.e] || {};
+    u.lang = 'id-ID'; u.rate = gy.r || 1; u.pitch = gy.p || 1.05; u.volume = gy.v || 1;
     const v = pilihSuara(); if (v) u.voice = v;
     u.onstart = () => { if (tok === Suara.tok) setState('speaking'); };
     u.onboundary = () => { Suara.level = 1; Suara.lastBoundary = performance.now(); };
@@ -954,6 +969,8 @@ async function tulisJawaban(pertanyaan, jwb) {
     box.appendChild(sb);
     drawSketch($('.sketch-host', sb), jwb.sketch, false);
   }
+  setEmosi(jwb.emosi, jwb.gerak, 9000);
+  if (jwb.reaksi) bicara(jwb.reaksi, 5500);
   ucapkan(jwb.speech, jwb.audio); // suara dan maskot mulai bersamaan dengan tulisan
   let nStep = 0;
   for (const st of jwb.steps) {
@@ -961,6 +978,7 @@ async function tulisJawaban(pertanyaan, jwb) {
     const tipe = st.tipe;
     const label = tipe === 'langkah' ? 'Langkah ' + (++nStep) : TAG[tipe];
     const teks = String(st.teks || '');
+    aksiLangkah({ ...st, tipe }, true);
     const el = document.createElement('div');
     el.className = 'step ' + tipe;
     el.innerHTML = `<span class="stag">${label}</span><div class="stxt caret"></div>`;
@@ -983,24 +1001,149 @@ async function tulisJawaban(pertanyaan, jwb) {
   }
 }
 
-const MASKOT_SVG = `<svg class="mascot" data-state="idle" viewBox="0 0 120 140" aria-hidden="true" focusable="false">
+const MASKOT_SVG = `<svg class="mascot" data-state="idle" data-emosi="netral" viewBox="0 0 120 140" aria-hidden="true" focusable="false">
   <ellipse class="m-shadow" cx="60" cy="134" rx="30" ry="5"/>
   <g class="m-ring"><circle cx="60" cy="56" r="46"/></g>
-  <g class="m-body">
+  <g class="m-hop"><g class="m-body">
     <g class="m-arm-l"><path d="M34 96 Q16 104 20 120"/></g>
     <rect class="m-torso" x="34" y="86" width="52" height="44" rx="18"/>
     <g class="m-arm-r"><path d="M86 96 Q104 88 102 68"/><rect class="m-chalk" x="98" y="56" width="8" height="16" rx="2" transform="rotate(8 102 64)"/></g>
     <g class="m-head">
       <circle class="m-face" cx="60" cy="54" r="34"/>
       <path class="m-hair" d="M26 50 Q28 18 60 18 Q92 18 94 50 Q78 34 60 36 Q42 34 26 50 Z"/>
-      <g class="m-eyes"><ellipse cx="47" cy="56" rx="4" ry="5"/><ellipse cx="73" cy="56" rx="4" ry="5"/></g>
       <circle class="m-cheek" cx="38" cy="68" r="5"/><circle class="m-cheek" cx="82" cy="68" r="5"/>
+      <g class="m-look">
+        <g class="m-eyes"><ellipse cx="47" cy="56" rx="4" ry="5"/><ellipse cx="73" cy="56" rx="4" ry="5"/></g>
+        <g class="m-eyes-up"><path d="M41 59 Q47 50 53 59"/><path d="M67 59 Q73 50 79 59"/></g>
+        <g class="m-eyes-sleep"><path d="M41 56 Q47 62 53 56"/><path d="M67 56 Q73 62 79 56"/></g>
+      </g>
+      <path class="m-brow m-brow-l" d="M39 44 L55 44"/><path class="m-brow m-brow-r" d="M65 44 L81 44"/>
       <path class="m-smile" d="M50 70 Q60 78 70 70"/>
+      <path class="m-mouth-sad" d="M51 77 Q60 68 69 77"/>
+      <path class="m-mouth-open" d="M47 67 Q60 88 73 67 Z"/>
+      <path class="m-mouth-flat" d="M52 74 L68 74"/>
+      <path class="m-mouth-zig" d="M48 76 L54 70 L60 76 L66 70 L72 76"/>
+      <ellipse class="m-mouth-o" cx="60" cy="75" rx="5" ry="6"/>
       <ellipse class="m-mouth" cx="60" cy="72" rx="9" ry="7"/>
+      <g class="m-fx fx-tears"><path d="M43 63 Q39 70 43 74 Q47 70 43 63 Z"/><path d="M77 63 Q73 70 77 74 Q81 70 77 63 Z"/></g>
+      <g class="m-fx fx-vein"><path d="M10 16 Q14 16 14 12 M22 16 Q18 16 18 12 M10 24 Q14 24 14 28 M22 24 Q18 24 18 28"/></g>
+      <g class="m-fx fx-sweat"><path d="M92 30 Q87 39 92 43 Q97 39 92 30 Z"/></g>
+      <g class="m-fx fx-spark"><path d="M98 34 L100.5 40 L107 42.5 L100.5 45 L98 51 L95.5 45 L89 42.5 L95.5 40 Z"/><path d="M20 38 L21.8 42.2 L26 44 L21.8 45.8 L20 50 L18.2 45.8 L14 44 L18.2 42.2 Z"/></g>
+      <text class="m-fx fx-q" x="96" y="32">?</text>
+      <text class="m-fx fx-ex" x="96" y="32">!</text>
+      <text class="m-fx fx-zzz" x="94" y="28">Zzz</text>
     </g>
-  </g>
+  </g></g>
   <g class="m-dots"><circle cx="96" cy="22" r="3"/><circle cx="106" cy="16" r="3"/><circle cx="116" cy="10" r="3"/></g>
 </svg>`;
+
+/* =====================================================================
+   MASKOT HIDUP: ekspresi (emosi), gerak, gelembung ucapan, mata mengikuti kursor,
+   bisa dicolek, bisa ngantuk. Nilai emosi/gerak dari server selalu dicek whitelist.
+   ===================================================================== */
+const Mood = { e: 'netral', timer: 0, gTimer: 0, bTimer: 0, idleT: 0, raf: 0, pokes: 0, lastPoke: 0, dengar: false };
+// Nada suara per emosi (Web Speech): r = kecepatan, p = tinggi nada, v = volume
+const GAYA_SUARA = {
+  senang: { r: 1.05, p: 1.3 }, semangat: { r: 1.15, p: 1.25 }, bangga: { r: 1, p: 1.15 },
+  sedih: { r: .85, p: .8 }, kesal: { r: 1.05, p: .9 }, marah: { r: 1.2, p: .75 },
+  kaget: { r: 1.2, p: 1.4 }, bingung: { r: .92, p: 1.1 }, malu: { r: .9, p: 1.25, v: .75 }, ngantuk: { r: .75, p: .8, v: .7 }
+};
+const mascotEl = () => $('#portal .mascot');
+
+function pudar() { // emosi kembali netral setelah beberapa saat, kecuali sedang bicara/berpikir
+  if (Suara.state === 'speaking' || Suara.state === 'thinking') { Mood.timer = setTimeout(pudar, 2500); return; }
+  setEmosi('netral');
+}
+function setEmosi(e, g, tahan) { // tahan: ms sebelum netral (0 = menetap)
+  const m = mascotEl(); if (!m) return;
+  e = pilihE(e, 'netral');
+  Mood.e = e; m.dataset.emosi = e;
+  clearTimeout(Mood.timer);
+  if (e !== 'netral' && tahan !== 0) Mood.timer = setTimeout(pudar, tahan || 7000);
+  if (g) jalankanGerak(g);
+}
+function jalankanGerak(g) {
+  const m = mascotEl(); if (!m) return;
+  g = pilihG(g, 'diam');
+  clearTimeout(Mood.gTimer);
+  delete m.dataset.gerak;
+  if (g === 'diam') return;
+  void m.getBoundingClientRect(); // mulai ulang animasi bila gerak yang sama dipicu lagi
+  m.dataset.gerak = g;
+  Mood.gTimer = setTimeout(() => { const x = mascotEl(); if (x) delete x.dataset.gerak; }, g === 'melompat' ? 1300 : 2700);
+}
+function bicara(teks, ms) { // gelembung ucapan di samping maskot
+  const b = $('#mBubble'); if (!b) return;
+  clearTimeout(Mood.bTimer);
+  if (!teks) { b.hidden = true; return; }
+  b.textContent = teks; b.hidden = false;
+  Mood.bTimer = setTimeout(() => { b.hidden = true; }, ms || 4200);
+}
+function aksiLangkah(st, ai) { // ekspresi per langkah; langkah dari AI hanya memakai emosi yang dikirim AI
+  if (st.emosi) setEmosi(st.emosi, st.gerak || null, 9000);
+  else if (st.gerak) jalankanGerak(st.gerak);
+  else if (st.tipe === 'rumus' || st.tipe === 'coretan') jalankanGerak('menunjuk');
+  else if (st.tipe === 'kesimpulan' && !ai) setEmosi('senang', 'mengangguk', 6000);
+}
+function reaksiLokal(t) { // reaksi instan sebelum jawaban AI datang
+  t = String(t).toLowerCase();
+  if (/\b(bodoh|goblok|tolol|bego|payah|jelek|sampah|dungu|nggak guna|ga guna|gak guna)\b/.test(t)) return ['kesal', 'menggeleng', 'Wah, kok kasar begitu…'];
+  if (/\b(terima kasih|makasih|thanks|thx|keren|mantap|hebat|pintar|pinter|bagus)\b/.test(t)) return ['malu', null, 'Aduh, jadi malu…'];
+  if (/\b(menyerah|nyerah|capek|capai|putus asa|stres|stress|sedih|frustasi|frustrasi)\b/.test(t)) return ['sedih', null, 'Pelan-pelan ya, aku temani.'];
+  if (/\b(halo|hai|hi|hello|assalamualaikum|selamat (pagi|siang|sore|malam))\b/.test(t)) return ['senang', 'melambai', 'Halo juga!'];
+  return null;
+}
+function sapaMaskot(q) {
+  Mood.e = 'netral'; Mood.pokes = 0; touchIdle();
+  const aS = S.ans && S.ans[q.id], st = aS ? statusSoal(q, aS) : 'kosong';
+  if (st === 'benar') { setEmosi('bangga', 'melompat', 6000); bicara('Kamu benar! Yuk lihat alasannya.', 5000); }
+  else if (st === 'salah') { setEmosi('semangat', 'mengangguk', 6000); bicara('Tenang, kita bahas bareng ya!', 5000); }
+  else { setEmosi('senang', 'melambai', 5000); bicara('Halo! Colek aku kalau mau.', 5000); }
+}
+function colek() { // dicolek berkali-kali: kaget, geli, kesal, marah, lalu sedih
+  const now = Date.now();
+  Mood.pokes = now - Mood.lastPoke > 6000 ? 1 : Mood.pokes + 1; Mood.lastPoke = now;
+  touchIdle();
+  const R = [
+    ['kaget', 'melompat', 'Eh! Kaget aku.'],
+    ['senang', 'melompat', 'Hehe, geli tau!'],
+    ['kesal', 'menggeleng', 'Hei, jangan colek terus dong.'],
+    ['marah', 'menggeleng', 'Udah dibilangin! Kak Guru marah nih!'],
+    ['sedih', 'diam', 'Hiks… kok dicolek terus…']
+  ];
+  const r = R[Math.min(Mood.pokes, R.length) - 1];
+  setEmosi(r[0], r[1], r[0] === 'sedih' ? 9000 : 5000);
+  bicara(r[2], 3800);
+  if (!Suara.muted && SPEECH_OK && Suara.state === 'idle') { hentikanSuara(); ucapWebSpeech(r[2], Suara.tok); }
+}
+function touchIdle() { // ada aktivitas: batalkan kantuk, mulai hitung ulang
+  clearTimeout(Mood.idleT);
+  if (!mascotEl()) return;
+  if (Mood.e === 'ngantuk') { setEmosi('kaget', 'melompat', 2500); bicara('Eh! Aku ketiduran ya…', 3200); }
+  Mood.idleT = setTimeout(tidur, 30000);
+}
+function tidur() {
+  if (!mascotEl()) return;
+  if (Suara.state !== 'idle') { touchIdle(); return; }
+  setEmosi('ngantuk', null, 0); bicara('Zzz… masih di situ?', 6000);
+}
+function mascotStop() {
+  clearTimeout(Mood.timer); clearTimeout(Mood.gTimer); clearTimeout(Mood.bTimer); clearTimeout(Mood.idleT);
+  Mood.e = 'netral'; Mood.dengar = false;
+}
+document.addEventListener('pointermove', ev => { // mata mengikuti kursor
+  if (Mood.raf || reduceMotion || !portal.innerHTML) return;
+  Mood.raf = requestAnimationFrame(() => {
+    Mood.raf = 0;
+    const m = mascotEl(); if (!m) return;
+    const r = m.getBoundingClientRect();
+    const dx = ev.clientX - (r.left + r.width / 2), dy = ev.clientY - (r.top + r.height * .4);
+    const d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 220);
+    m.style.setProperty('--lx', (dx / d * k * 3).toFixed(2));
+    m.style.setProperty('--ly', (dy / d * k * 2.2).toFixed(2));
+    touchIdle();
+  });
+}, { passive: true });
 
 async function playBoard(q) {
   const tok = ++boardTok; boardSkip = false; askTok++; hentikanSuara(); setState('idle');
@@ -1015,6 +1158,7 @@ async function playBoard(q) {
     const tipe = TIPE_VALID.includes(st.tipe) ? st.tipe : 'langkah';
     const label = tipe === 'langkah' ? 'Langkah ' + (++nStep) : TAG[tipe];
     const teks = String(st.teks || '');
+    aksiLangkah({ ...st, tipe }, false);
     const el = document.createElement('div');
     el.className = 'step ' + tipe;
     el.innerHTML = `<span class="stag">${label}</span><div class="stxt caret"></div>`;
@@ -1318,6 +1462,7 @@ document.addEventListener('click', e => {
     case 'wbClose': closeBoard(); break;
     case 'wbReplay': { const q = BANK.find(x => x.id === d.id); if (q) playBoard(q); break; }
     case 'wbSkip': boardSkip = true; selesaiSketsa(); break;
+    case 'mascotPoke': colek(); break;
     case 'ttsMute': toggleMute(); break;
     case 'ttsPlay': putarSuara(); break;
     case 'mic': toggleMic(d.id); break;
