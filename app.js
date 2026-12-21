@@ -743,7 +743,7 @@ const bersihUcap = t => stripMd(t).replace(/<[^>]{1,20}>/g, ' ')
   .replace(/×/g, ' kali ').replace(/÷/g, ' dibagi ').replace(/=/g, ' sama dengan ').replace(/\+/g, ' tambah ')
   .replace(/(\d)\s*[-−]\s*(\d)/g, '$1 kurang $2').replace(/²/g, ' kuadrat').replace(/³/g, ' pangkat tiga')
   .replace(/√/g, ' akar ').replace(/%/g, ' persen').replace(/\s*[\r\n]+\s*/g, '. ')
-  .replace(/[<>*_#`~^|{}[\]]/g, ' ').replace(/\s{2,}/g, ' ').trim().slice(0, 900);
+  .replace(/[<>*_#`~^|{}[\]]/g, ' ').replace(/\s{2,}/g, ' ').trim().slice(0, 860);
 function jawabanDariServer(r) {
   let steps = cleanSteps(r && (r.steps || r.langkah));
   const adaPapan = cleanPapan(r && (r.papan || r.sketch)).length > 0;
@@ -1293,6 +1293,7 @@ function miloKonteks(mode) {
     const a = (S.ans && S.ans[q.id]) || (e && e.ans) || '';
     Object.assign(k, { soal: q.soal, opsi: q.opsi, kunci: q.kunci, pembahasan: q.pembahasan, jawaban_siswa: a, status_siswa: a ? statusSoal(q, a) : (e ? e.last : 'kosong') });
   }
+  k.papan = ringkasRuang();
   return k;
 }
 async function askMilo(teks, mode, label) {
@@ -1325,6 +1326,57 @@ async function askMilo(teks, mode, label) {
 }
 
 /* ---------- Menulis jawaban di papan tulis ---------- */
+/* ---------- Peta papan: tahu bagian mana yang sudah terisi, supaya lanjutan tidak menimpa ---------- */
+const PETA = { C: 16, R: 10, cw: 50, ch: 48 };
+function petaPapan(host) { // grid terisi (1) atau kosong (0) dari semua tulisan dan goresan di papan
+  const g = Array.from({ length: PETA.R }, () => Array(PETA.C).fill(0));
+  const svg = host && host.querySelector('svg.papan'); if (!svg) return g;
+  svg.querySelectorAll('.sk:not(.ph)').forEach(el => {
+    let b; try { b = el.getBBox(); } catch (e) { return; }
+    if (!b || (!b.width && !b.height)) return;
+    for (let r = Math.max(0, Math.floor(b.y / PETA.ch)); r <= Math.min(PETA.R - 1, Math.floor((b.y + b.height) / PETA.ch)); r++)
+      for (let c = Math.max(0, Math.floor(b.x / PETA.cw)); c <= Math.min(PETA.C - 1, Math.floor((b.x + b.width) / PETA.cw)); c++) g[r][c] = 1;
+  });
+  (svg._gambar || []).forEach(q => { // kotak gambar yang sudah dipesan ikut dihitung terisi
+    for (let r = Math.max(0, Math.floor(q.y / PETA.ch)); r <= Math.min(PETA.R - 1, Math.floor((q.y + q.h) / PETA.ch)); r++)
+      for (let c = Math.max(0, Math.floor(q.x / PETA.cw)); c <= Math.min(PETA.C - 1, Math.floor((q.x + q.w) / PETA.cw)); c++) g[r][c] = 1;
+  });
+  return g;
+}
+function kosongTerbesar(g, tutup) { // persegi panjang kosong terluas (dalam sel), lalu piksel
+  let best = null;
+  for (let r1 = 0; r1 < PETA.R; r1++) for (let c1 = 0; c1 < PETA.C; c1++) {
+    let maxC = PETA.C;
+    for (let r2 = r1; r2 < PETA.R; r2++) {
+      let c2 = c1; while (c2 < maxC && !g[r2][c2]) c2++;
+      maxC = c2; if (maxC <= c1) break;
+      const a = (r2 - r1 + 1) * (maxC - c1);
+      if (!best || a > best.a) best = { a, r1, c1, r2, c2: maxC - 1 };
+    }
+  }
+  if (!best || best.a < 4) return null;
+  if (tutup) for (let r = best.r1; r <= best.r2; r++) for (let c = best.c1; c <= best.c2; c++) g[r][c] = 1;
+  return { x: best.c1 * PETA.cw, y: best.r1 * PETA.ch, w: (best.c2 - best.c1 + 1) * PETA.cw, h: (best.r2 - best.r1 + 1) * PETA.ch };
+}
+function muatKotak(g, w, h) { // cari tempat kosong untuk kotak w x h (piksel); null bila tidak muat
+  const nc = Math.ceil(w / PETA.cw), nr = Math.ceil(h / PETA.ch);
+  for (let r = 0; r + nr <= PETA.R; r++) for (let c = 0; c + nc <= PETA.C; c++) {
+    let ok = true;
+    for (let i = r; i < r + nr && ok; i++) for (let j = c; j < c + nc; j++) if (g[i][j]) { ok = false; break; }
+    if (ok) return { x: c * PETA.cw, y: r * PETA.ch };
+  }
+  return null;
+}
+function ringkasRuang() { // teks keadaan papan untuk server: isi, kotak gambar, dan area kosong terbesar
+  const host = $('#miloBoard'), svg = host && host.querySelector('svg.papan');
+  if (!svg || !svg.querySelector('.sk:not(.ph)')) return 'Papan kosong (seluruh papan 800 x 480 bebas dipakai).';
+  const teks = [...svg.querySelectorAll('text.sk:not(.ph)')].slice(0, 12).map(t => `"${t.textContent.slice(0, 24)}"(${Math.round(t.getAttribute('x'))},${Math.round(t.getAttribute('y'))})`);
+  const gb = (svg._gambar || []).map(q => `"${q.apa.slice(0, 40)}" di kotak (${Math.round(q.x)},${Math.round(q.y)},${Math.round(q.w)},${Math.round(q.h)})`);
+  const g = petaPapan(host), k1 = kosongTerbesar(g, true), k2 = kosongTerbesar(g, true);
+  const f = k => k ? `(x=${k.x}, y=${k.y}, lebar=${k.w}, tinggi=${k.h})` : '';
+  return ('Isi papan sekarang: teks ' + (teks.join(', ') || '-') + (gb.length ? '; gambar ' + gb.join(', ') : '') + '. Area kosong terbesar: ' + (f(k1) || 'tidak ada, papan penuh') + (k2 ? ' dan ' + f(k2) : '') + '.').slice(0, 900);
+}
+
 async function miloTulis(pertanyaan, jwb) {
   const tok = ++askTok;
   const host = $('#miloBoard'); if (!host) return;
@@ -1341,7 +1393,15 @@ async function miloTulis(pertanyaan, jwb) {
     if (tok !== askTok || !host.isConnected) return;
   }
   const gbr = gambarPapan(host, jwb.papan, durUcap(jwb), false, { tambah });
-  gbr.forEach(g => mintaGambar(g, tok, pertanyaan));
+  const sv = host.querySelector('svg.papan'); if (sv && !sv._gambar) sv._gambar = [];
+  for (const g of gbr) { // kotak gambar dipindah ke tempat kosong bila menabrak isi papan yang sudah ada
+    if (tambah) {
+      const pk = petaPapan(host); let w = g.w, h = g.h, t = null;
+      for (let k = 0; k < 4 && !t; k++, w *= 0.8, h *= 0.8) { t = muatKotak(pk, w, h); if (t) { g.x = t.x; g.y = t.y; g.w = Math.round(w); g.h = Math.round(h); } }
+    }
+    if (sv) sv._gambar.push({ apa: g.apa, x: g.x, y: g.y, w: g.w, h: g.h });
+    mintaGambar(g, tok, pertanyaan);
+  }
 }
 async function mintaGambar(g, tok, tema) { // ilustrator menggambar kotak g sebagai coretan tangan, muncul sambil Milo bicara
   const host = $('#miloBoard'); if (!host || !FB_ON() || !BSM_FB.gambarAI) return;
