@@ -683,29 +683,13 @@ a{color:inherit;text-decoration:none}
 .ctl-stop{background:var(--accent);color:var(--on-accent);border-color:var(--accent);animation:up .15s ease}
 @media (prefers-reduced-motion:reduce){.sk.txt.ph{animation:none}}
 
-/* ---------- Maskot dan teks suara di luar papan ---------- */
-.milo-q{position:static;margin:0 6px 8px;font-size:.92rem;font-weight:700;opacity:.8;white-space:normal;overflow:visible;text-overflow:clip}
-.milo-mascot{position:static;justify-content:flex-end;margin-top:6px;max-width:100%}
-.milo-page{--milo-res:330px}
+/* ---------- Teks suara: satu baris di atas papan, bisa digeser, tepi memudar ---------- */
+.milo-q{position:static;display:block;box-sizing:border-box;width:100%;margin:0 0 8px;padding:7px 30px;font-size:.95rem;font-weight:700;line-height:1.3;white-space:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;cursor:grab;touch-action:pan-x;user-select:none;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 26px,#000 calc(100% - 26px),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 26px,#000 calc(100% - 26px),transparent 100%)}
+.milo-q[hidden]{display:none}
+.milo-q::-webkit-scrollbar{display:none}
+.milo-q.drag{cursor:grabbing}
+.milo-q.interim{font-style:italic;opacity:.75}
+.milo-q .q-in{display:inline-block}
+.milo-page{--milo-res:156px}
+@media (min-width:1700px){.milo-page{--milo-res:100px}}
 @media (max-width:640px){.milo-page{--milo-res:60px}}
-
-/* ---------- Maskot di kolom kanan (di luar papan), papan kembali besar ---------- */
-.milo-page{--milo-res:118px;--rw:clamp(110px,10.5vw,190px)}
-.milo-layout{align-items:stretch}
-.milo-layout::before{width:var(--rw)}
-.milo-right{flex:none;width:var(--rw);display:flex;flex-direction:column;align-items:center;gap:12px}
-.milo-right .milo-ctl-col{width:100%}
-.milo-right .milo-mascot{position:static;margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:6px;max-width:100%;width:100%}
-.milo-right .milo-side{margin:0;width:100%;align-items:center}
-.milo-right .milo-side .m-bubble{max-width:100%;align-self:center;font-size:.76rem}
-.milo-right .milo-side .m-bubble::before{left:50%;right:auto;margin-left:-5px}
-.milo-right .milo-box{width:100%;max-width:190px}
-@media (min-width:1700px){.milo-page{--milo-res:60px}}
-@media (max-width:640px){
-  .milo-page{--milo-res:60px}
-  .milo-right{display:contents}
-  .milo-right .milo-mascot{order:3;flex-direction:row;justify-content:flex-end;align-items:flex-end;width:100%;margin-top:0}
-  .milo-right .milo-side{width:auto}
-  .milo-right .milo-side .m-bubble{max-width:min(280px,60vw);font-size:.8rem}
-  .milo-right .milo-box{width:96px}
-}
