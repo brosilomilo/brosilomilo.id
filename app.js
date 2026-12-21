@@ -1216,11 +1216,17 @@ function buangGema(t) { // buang awalan yang jelas gema suara Milo (3 kata bertu
   while (i < k.length && Milo.say.has((kataNorm(k[i])[0]) || '')) i++;
   return i >= 3 && i < k.length ? k.slice(i).join(' ') : k.join(' ');
 }
-function potongMilo() {
-  Milo.terpotong = true; Milo.terimaSampai = performance.now() + 7000; // 7 detik setelah dipotong, semua ucapan siswa diterima (bukan gema)
-  cancelAnimationFrame(penRaf); document.querySelectorAll('.milo-board .pen').forEach(p => p.remove()); // tulisan berhenti juga
-  document.querySelectorAll('.milo-board svg').forEach(v => { try { v.getAnimations({ subtree: true }).forEach(a => a.finish()); } catch (e) {} });
-  hentikanSuara(); bicara('');
+function potongMilo(suara) { // suara = true bila dipotong karena siswa mulai bicara; false bila lewat tombol/Spasi/klik
+  const now = performance.now();
+  Milo.terpotong = true; Milo.potongAt = now;
+  Milo.terimaSampai = suara ? now + 7000 : 0; // dipotong lewat suara: ucapan siswa diterima semua; lewat tombol: gema Milo tetap disaring
+  Milo.sayUntil = now + 1800;
+  if (Milo.sibuk) { Milo.req++; Milo.sibuk = false; Milo.pending = ''; } // masih menunggu jawaban: dibatalkan
+  cancelAnimationFrame(penRaf); document.querySelectorAll('.milo-board .pen').forEach(p => p.remove());
+  document.querySelectorAll('.milo-board svg').forEach(v => { try { v.getAnimations({ subtree: true }).forEach(a => { try { a.finish(); } catch (e) {} }); } catch (e) {} }); // gambar yang sedang dibuat langsung selesai
+  hentikanSuara();
+  try { if (SPEECH_OK) { window.speechSynthesis.cancel(); setTimeout(() => { try { window.speechSynthesis.cancel(); } catch (e) {} }, 90); } } catch (e) {}
+  bicara('');
   setState('idle'); setEmosi('netral');
 }
 /* Deteksi suara siswa lewat volume mikrofon (dengan peredam gema peramban): kalau siswa mulai bicara saat Milo bicara, Milo langsung diam,
@@ -1242,7 +1248,7 @@ function vadMulai(stream) {
         if (t < 1300) kal.push(rms); // kalibrasi: seberapa keras suara Milo sendiri masuk ke mic
         else {
           if (!ambang) { kal.sort((p, q) => p - q); const p90 = kal.length ? kal[Math.floor(kal.length * 0.9)] : 0; ambang = Math.max(0.06, p90 * 2.2 + 0.05); }
-          if (rms > ambang) { if (!sejak) sejak = performance.now(); else if (performance.now() - sejak > 450) { sejak = 0; potongMilo(); return; } } else sejak = 0;
+          if (rms > ambang) { if (!sejak) sejak = performance.now(); else if (performance.now() - sejak > 450) { sejak = 0; potongMilo(true); return; } } else sejak = 0;
         }
       }
       Milo.vadRaf = requestAnimationFrame(loop);
@@ -1287,7 +1293,7 @@ function miloLanjut() {
     if (!baru) return;
     if ((Suara.state === 'speaking' || performance.now() < Milo.sayUntil) && performance.now() > Milo.terimaSampai) {
       if (!kemungkinanBarge(baru)) return; // gema suara Milo sendiri, abaikan
-      if (Suara.state === 'speaking') potongMilo(); // siswa memotong: Milo diam dan menyimak
+      if (Suara.state === 'speaking') potongMilo(true); // siswa memotong: Milo diam dan menyimak
       fin = buangGema(fin); interim = buangGema(interim);
     }
     if (fin.trim()) Milo.buf += ' ' + fin;
@@ -1398,17 +1404,57 @@ function muatKotak(g, w, h) { // cari tempat kosong untuk kotak w x h (piksel); 
   }
   return null;
 }
+function kotakItem(it) { // perkiraan kotak sebuah item papan
+  const bb = ps => { const xs = ps.map(p => p[0]), ys = ps.map(p => p[1]); return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }; };
+  switch (it.kind) {
+    case 'text': { const w = it.text.length * it.ukuran * 0.48, h = it.ukuran * 1.1; return { x: it.rata === 'tengah' ? it.x - w / 2 : it.x, y: it.y - it.ukuran * 0.85, w, h }; }
+    case 'gambar': return { x: it.x, y: it.y, w: it.w, h: it.h };
+    case 'coret': return bb(it.pts);
+    case 'line': case 'arrow': return bb([[it.x, it.y], [it.x2, it.y2]]);
+    case 'circle': return { x: it.x - it.r, y: it.y - it.r, w: it.r * 2, h: it.r * 2 };
+    case 'ellipse': return { x: it.x - it.rx, y: it.y - it.ry, w: it.rx * 2, h: it.ry * 2 };
+    case 'rect': return { x: it.x, y: it.y, w: it.w, h: it.h };
+  }
+  return null;
+}
+function rectsPapan(host) { // kotak isi papan sekarang: tulisan, goresan di luar kotak gambar, kotak gambar, dan tempat maskot
+  const svg = host && host.querySelector('svg.papan'); const out = [{ x: 600, y: 320, w: 200, h: 160, maskot: true }];
+  if (!svg) return out;
+  const gb = svg._gambar || []; gb.forEach(q => out.push({ x: q.x, y: q.y, w: q.w, h: q.h, gambar: true }));
+  svg.querySelectorAll('.sk:not(.ph)').forEach(el => {
+    let b; try { b = el.getBBox(); } catch (e) { return; }
+    if (!b || (!b.width && !b.height)) return;
+    const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+    if (gb.some(q => cx >= q.x && cx <= q.x + q.w && cy >= q.y && cy <= q.y + q.h)) return; // sudah terwakili kotak gambar
+    out.push({ x: b.x, y: b.y, w: b.width, h: b.height, teks: el.tagName === 'text' });
+  });
+  return out;
+}
+function bentrok(host, items) { // true bila item baru menimpa isi papan yang ada
+  const ada = rectsPapan(host), tab = (a, b) => a.x + 4 < b.x + b.w && a.x + a.w - 4 > b.x && a.y + 4 < b.y + b.h && a.y + a.h - 4 > b.y;
+  for (const it of items) {
+    const k = kotakItem(it); if (!k) continue;
+    for (const e of ada) {
+      if (it.kind === 'text' && e.teks) continue; // teks vs teks diatur otomatis oleh tata letak
+      if (it.kind === 'text' && !e.gambar && !e.maskot) continue;
+      if (tab(k, e)) return true;
+    }
+  }
+  return false;
+}
 function ringkasRuang() { // teks keadaan papan untuk server: isi, kotak gambar, dan area kosong terbesar
   const host = $('#miloBoard'), svg = host && host.querySelector('svg.papan');
   if (!svg || !svg.querySelector('.sk:not(.ph)')) return 'Papan kosong (bebas dipakai kecuali pojok kanan bawah x>600,y>320 tempat maskot).';
   const teks = [...svg.querySelectorAll('text.sk:not(.ph)')].slice(0, 12).map(t => `"${t.textContent.slice(0, 24)}"(${Math.round(t.getAttribute('x'))},${Math.round(t.getAttribute('y'))})`);
   const gb = (svg._gambar || []).map(q => `"${q.apa.slice(0, 40)}" di kotak (${Math.round(q.x)},${Math.round(q.y)},${Math.round(q.w)},${Math.round(q.h)})`);
-  const g = petaPapan(host), k1 = kosongTerbesar(g, true), k2 = kosongTerbesar(g, true);
+  const g = petaPapan(host), pg = g.map(r => r.slice()), k1 = kosongTerbesar(g, true), k2 = kosongTerbesar(g, true);
   const f = k => k ? `(x=${k.x}, y=${k.y}, lebar=${k.w}, tinggi=${k.h})` : '';
-  return ('Isi papan sekarang: teks ' + (teks.join(', ') || '-') + (gb.length ? '; gambar ' + gb.join(', ') : '') + '. Area kosong terbesar: ' + (f(k1) || 'tidak ada, papan penuh') + (k2 ? ' dan ' + f(k2) : '') + '.').slice(0, 900);
+  const penuh = Math.round(100 * pg.flat().filter(Boolean).length / (PETA.R * PETA.C));
+  return ('Papan terisi sekitar ' + penuh + '%. Isi papan sekarang: teks ' + (teks.join(', ') || '-') + (gb.length ? '; gambar ' + gb.join(', ') : '') + '. Area kosong terbesar: ' + (f(k1) || 'tidak ada, papan penuh') + (k2 ? ' dan ' + f(k2) : '') + '.').slice(0, 900);
 }
 
 const nunggu = ms => new Promise(ok => setTimeout(ok, ms));
+const nungguPotong = async (ms, t0) => { const akhir = performance.now() + ms; while (performance.now() < akhir && !(Milo.potongAt > t0)) await nunggu(Math.min(120, Math.max(1, akhir - performance.now()))); };
 const kalimatSpeech = t => String(t || "").split(/(?<=[.!?…])\s+/).filter(x => x.trim());
 async function miloTulis(pertanyaan, jwb) {
   const tok = ++askTok, t0 = performance.now();
@@ -1422,19 +1468,16 @@ async function miloTulis(pertanyaan, jwb) {
   // Waktu tampil tiap item = posisi kalimat yang menyebutnya di dalam ucapan (field "saat")
   const dur = durUcap(jwb), kal = kalimatSpeech(jwb.speech), tot = kal.join(' ').length || 1;
   const mulaiMs = n => { let c = 0; for (let i = 0; i < Math.min(n - 1, kal.length); i++) c += kal[i].length + 1; return (c / tot) * dur * 0.95; };
-  const tunda = n => Math.max(0, mulaiMs(n) - (performance.now() - t0));
-  let tambah = !!jwb.lanjut && !!host.querySelector('svg.papan');
+  const tunda = n => (Milo.potongAt > t0 ? 0 : Math.max(0, mulaiMs(n) - (performance.now() - t0)));
   const gambarItems = jwb.papan.filter(i => i.kind === 'gambar');
-  if (tambah) for (const g of gambarItems) { // kotak gambar yang menabrak isi papan dipindah ke tempat kosong
-    const pk = petaPapan(host); let w = g.w, h = g.h, t = null;
-    for (let k = 0; k < 4 && !t; k++, w *= 0.8, h *= 0.8) { t = muatKotak(pk, w, h); if (t) { g.x = t.x; g.y = t.y; g.w = Math.round(w); g.h = Math.round(h); } }
-  }
+  let tambah = !!jwb.lanjut && !!host.querySelector('svg.papan');
+  if (tambah && bentrok(host, jwb.papan)) tambah = false; // item baru menabrak isi lama: papan dibersihkan dan ditulis dari awal, tidak ditumpuk
   // pesanan gambar dikirim sekarang (butuh beberapa detik), tampilnya nanti tepat saat dibahas
   const janji = new Map();
   for (const g of gambarItems) janji.set(g, FB_ON() && BSM_FB.gambarAI ? BSM_FB.gambarAI(g.apa, { x: g.x, y: g.y, w: g.w, h: g.h, tema: String(pertanyaan || '').slice(0, 200) }).catch(() => null) : Promise.resolve(null));
   const t1 = tunda(Math.min(...jwb.papan.map(i => i.saat || 1)));
-  if (t1 > 700) { await nunggu(t1); if (tok !== askTok || !host.isConnected) return; }
-  tambah = tambah && !!host.querySelector('svg.papan');
+  if (t1 > 700) { await nungguPotong(t1, t0); if (tok !== askTok || !host.isConnected) return; }
+  tambah = tambah && !!host.querySelector('svg.papan') && !bentrok(host, jwb.papan);
   if (!tambah && host.firstChild && !reduceMotion) { // papan lama dihapus dulu, lalu Milo menulis dari nol
     host.firstChild.style.transition = 'opacity .35s'; host.firstChild.style.opacity = 0;
     await nunggu(380);
@@ -1451,7 +1494,7 @@ async function tampilGambar(g, janji, tok, ms) { // gambar tampil bertahap saat 
   let r = null;
   try { r = await janji; } catch (e) {}
   clearTimeout(tPh);
-  const sisa = ms - (performance.now() - t); if (sisa > 0) await nunggu(sisa);
+  const sisa = ms - (performance.now() - t); if (sisa > 0) await nungguPotong(sisa, t);
   if (ph) ph.remove();
   if (tok !== askTok || !host.isConnected || !host.contains(svg)) return;
   const items = cleanPapan(r && r.items, 120);
@@ -1892,6 +1935,7 @@ function goHome() { clearInterval(S.timer); closeModal(); if (S.view === 'exam' 
 document.addEventListener('click', e => {
   if (!e.target.closest('.dd')) closeDd();
   if (e.target.closest('#mainMenu a')) closeMenus();
+  if (Milo.aktif && Suara.state === 'speaking' && e.target.closest('.milo-stage')) { potongMilo(); return; } // sentuh papan saat Milo bicara = potong (mudah di HP)
   const b = e.target.closest('[data-action]'); if (!b) return;
   if (b.classList.contains('overlay') && e.target !== b) return; // klik di dalam sheet tidak menutup overlay
   const d = b.dataset;
