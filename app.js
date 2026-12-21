@@ -1037,79 +1037,59 @@ function ucapWebSpeech(text, tok) {
 const pemutar = new Audio();
 const HENING = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==';
 let terbuka = false, tertunda = null;
+function siapkanAnalyser() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!Suara.ctx) {
+      Suara.ctx = new AC();
+      const src = Suara.ctx.createMediaElementSource(pemutar); // hanya boleh sekali per elemen
+      Suara.anaTetap = Suara.ctx.createAnalyser(); Suara.anaTetap.fftSize = 512;
+      src.connect(Suara.anaTetap); Suara.anaTetap.connect(Suara.ctx.destination);
+    }
+    if (Suara.ctx.state !== 'running') Suara.ctx.resume();
+  } catch (e) { console.warn('Analyser suara gagal:', e); }
+}
 function bukaSuara() {
-  if (tertunda) { const t = tertunda; tertunda = null; if (t.tok === Suara.tok) ucapAudio(t.a, t.tok, t.teks); terbuka = true; return; }
+  siapkanAnalyser();
+  if (tertunda) { const t = tertunda; tertunda = null; if (t.tok === Suara.tok) ucapAudio(t.a, t.tok); terbuka = true; return; }
   if (terbuka || Suara.audio) return;
   pemutar.src = HENING;
   const p = pemutar.play();
   if (p && p.then) p.then(() => { terbuka = true; }).catch(() => {});
 }
 ['pointerup', 'touchend', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, bukaSuara, true));
-function ucapAudio(a, tok, teks) {
+function ucapAudio(a, tok) {
+  siapkanAnalyser();
   Suara.audio = pemutar;
-  Suara.ana = null; Suara.buf = null; // diputar langsung (tanpa Web Audio) supaya tidak senyap
+  Suara.ana = Suara.anaTetap || null; Suara.buf = Suara.ana ? new Uint8Array(Suara.ana.fftSize) : null;
   pemutar.onplay = () => { if (tok === Suara.tok) setState('speaking'); };
   pemutar.onended = () => { if (tok === Suara.tok) setState('idle'); };
-  pemutar.onerror = () => { if (tok === Suara.tok) { console.warn('Audio rusak:', pemutar.error); ucapWebSpeech(teks, tok); } };
+  pemutar.onerror = () => { if (tok === Suara.tok) { console.warn('Audio rusak:', pemutar.error); setState('idle'); } };
   pemutar.src = 'data:' + a.mime + ';base64,' + a.data;
   const p = pemutar.play();
   if (p && p.catch) p.catch(e => {
     if (tok !== Suara.tok) return;
     console.warn('Suara ditolak peramban:', e && e.name, e && e.message);
-    if (e && e.name === 'NotAllowedError') { tertunda = { a, tok, teks }; toast('Ketuk layar sekali supaya suara Milo terdengar.'); setState('idle'); }
-    else ucapWebSpeech(teks, tok);
+    if (e && e.name === 'NotAllowedError') { tertunda = { a, tok }; toast('Ketuk layar sekali supaya suara Milo terdengar.'); }
+    setState('idle');
   });
 }
 const simpananSuara = new Map(); // teks yang sama (mis. colekan) tidak dibuat ulang
-/* Simpanan suara di perangkat (IndexedDB), supaya teks yang sama tidak memakai kuota TTS lagi.
-   Ganti VERSI_SUARA kalau suara/model TTS di server diganti. Kalau IndexedDB gagal, diam-diam lewati. */
-const VERSI_SUARA = 'v1', MAKS_SIMPAN = 100;
-let dbSuaraP = null;
-const dbSuara = () => dbSuaraP || (dbSuaraP = new Promise(ok => {
-  try {
-    const r = indexedDB.open('bsm-suara', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('audio', { keyPath: 'k' }).createIndex('t', 't');
-    r.onsuccess = () => ok(r.result); r.onerror = () => ok(null);
-  } catch (e) { ok(null); }
-}));
-async function ambilSuara(k) {
-  const db = await dbSuara(); if (!db) return null;
-  return new Promise(ok => {
-    try {
-      const r = db.transaction('audio').objectStore('audio').get(VERSI_SUARA + '|' + k);
-      r.onsuccess = () => ok(r.result ? r.result.a : null); r.onerror = () => ok(null);
-    } catch (e) { ok(null); }
-  });
-}
-async function taruhSuara(k, a) {
-  const db = await dbSuara(); if (!db) return;
-  try {
-    const st = db.transaction('audio', 'readwrite').objectStore('audio');
-    st.put({ k: VERSI_SUARA + '|' + k, a, t: Date.now() });
-    st.count().onsuccess = e => { // penuh: buang yang paling lama
-      let lebih = e.target.result - MAKS_SIMPAN;
-      if (lebih > 0) st.index('t').openCursor().onsuccess = ev => { const c = ev.target.result; if (c && lebih-- > 0) { c.delete(); c.continue(); } };
-    };
-  } catch (e) { console.warn('Suara tidak tersimpan:', e); }
-}
 async function ucapServer(text, tok) {
   const emosi = Mood.e, kunci = emosi + '|' + text;
   try {
     let a = simpananSuara.get(kunci);
     if (!a) {
-      a = cleanAudio(await ambilSuara(kunci));
-      if (!a) {
-        a = cleanAudio((await BSM_FB.tts(text, emosi)).audio);
-        if (!a) throw new Error('Server tidak mengirim audio');
-        taruhSuara(kunci, a);
-      }
+      a = cleanAudio((await BSM_FB.tts(text, emosi)).audio);
+      if (!a) throw new Error('Server tidak mengirim audio');
       simpananSuara.set(kunci, a);
       if (simpananSuara.size > 30) simpananSuara.delete(simpananSuara.keys().next().value);
     }
-    if (tok === Suara.tok) ucapAudio(a, tok, text);
+    if (tok === Suara.tok) ucapAudio(a, tok);
   } catch (e) {
     console.warn('Suara Gemini gagal:', e && e.message);
-    if (tok === Suara.tok) ucapWebSpeech(text, tok); // cadangan supaya tidak senyap
+    if (tok === Suara.tok) setState('idle'); // sengaja tidak memakai suara bot peramban
   }
 }
 function ucapkan(text, audio) {
@@ -1118,7 +1098,7 @@ function ucapkan(text, audio) {
   Milo.say = kataSet(text);
   if (!text && !audio) { setState('idle'); return; }
   const tok = Suara.tok;
-  if (audio) ucapAudio(audio, tok, text);
+  if (audio) ucapAudio(audio, tok);
   else if (FB_ON()) ucapServer(text, tok);
   else ucapWebSpeech(text, tok); // mode lokal tanpa server
 }
@@ -2099,45 +2079,3 @@ window.addEventListener('hashchange', route);
 const promoReady = loadPromos();
 route();
 loadQuestions();
-
-/* ---------- Milo bisa diseret ke mana saja (halaman Milo.ai) ---------- */
-(function () {
-  let g = null, baruDiseret = 0;
-  const batas = (v, a, b) => Math.min(b, Math.max(a, v));
-  document.addEventListener('pointerdown', e => {
-    const box = e.target.closest && e.target.closest('.milo-box');
-    if (!box || e.button) return;
-    const w = box.closest('.milo-mascot'), r = box.getBoundingClientRect(), x = w._x || 0, y = w._y || 0;
-    g = { box, w, id: e.pointerId, sx: e.clientX, sy: e.clientY, x, y, geser: false,
-      minX: x - r.left, maxX: x + document.documentElement.clientWidth - r.right,
-      minY: y - r.top, maxY: y + window.innerHeight - r.bottom };
-    try { box.setPointerCapture(e.pointerId); } catch (err) {}
-  });
-  document.addEventListener('pointermove', e => {
-    if (!g || e.pointerId !== g.id) return;
-    const dx = e.clientX - g.sx, dy = e.clientY - g.sy;
-    if (!g.geser) {
-      if (Math.hypot(dx, dy) < 8) return; // gerakan kecil tetap dianggap colekan
-      g.geser = true; g.w.classList.add('diseret');
-      touchIdle(); setEmosi('kaget', 'diam', 20000); bicara('Waa, aku terbang!', 20000);
-    }
-    g.w._x = batas(g.x + dx, g.minX, g.maxX); g.w._y = batas(g.y + dy, g.minY, g.maxY);
-    g.w.style.translate = g.w._x + 'px ' + g.w._y + 'px';
-    g.w.style.setProperty('--miring', batas((e.movementX || 0) * 2, -18, 18) + 'deg');
-  });
-  const lepas = e => {
-    if (!g || e.pointerId !== g.id) return;
-    if (g.geser) {
-      baruDiseret = performance.now();
-      g.w.classList.remove('diseret');
-      const r = [['senang', 'melompat', 'Hehe, seru! Lagi dong.'], ['bingung', 'menggeleng', 'Aduh, pusing aku…'], ['kesal', 'menggeleng', 'Pelan-pelan dong!']][Math.floor(Math.random() * 3)];
-      setEmosi(r[0], r[1], 4000); bicara(r[2], 3000); touchIdle();
-    }
-    g = null;
-  };
-  document.addEventListener('pointerup', lepas);
-  document.addEventListener('pointercancel', lepas);
-  document.addEventListener('click', e => { // selesai menyeret jangan dihitung colekan
-    if (performance.now() - baruDiseret < 250 && e.target.closest && e.target.closest('.milo-box')) { e.stopPropagation(); e.preventDefault(); }
-  }, true);
-})();
