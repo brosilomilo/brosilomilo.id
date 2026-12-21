@@ -813,7 +813,7 @@ function bentukKeGoresan(it, r) { // line/arrow/circle/ellipse/rect/path -> daft
   return S;
 }
 /* Tata letak: tulisan dijepit ke papan, dikecilkan bila kepanjangan, dan digeser bila menabrak tulisan lain atau tempat maskot */
-const ZONA_MASKOT = { x: -500, y: -500, w: 1, h: 1 }; // maskot sudah di luar papan
+const ZONA_MASKOT = { x: 610, y: 330, w: 190, h: 150 };
 const tabrak = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 function rapikan(texts, placed) {
   for (const t of texts) {
@@ -1100,10 +1100,16 @@ function miloHtml() {
     <div class="milo-top">${kembali}<h1>Ngobrol sama Milo.ai</h1></div>
     <div class="milo-layout">
     <div class="milo-frame">
-      <div class="milo-q" id="miloQ" hidden></div>
+      <div class="milo-q" id="miloQ" aria-live="polite" hidden><span class="q-in"></span></div>
       <div class="milo-stage">
         <div class="milo-board" id="miloBoard" aria-label="Papan tulis Milo"></div>
         <div class="milo-start" id="miloStart" hidden>Ketuk di mana saja untuk mulai ngobrol sama Milo</div>
+      </div>
+      <div class="milo-mascot">
+        <div class="milo-side">
+          <div class="m-bubble" id="mBubble" role="status" aria-live="polite" hidden></div>
+        </div>
+        <button class="mascot-box milo-box" type="button" data-action="mascotPoke" aria-label="Colek Milo">${MASKOT_SVG}</button>
       </div>
       <section class="milo-chat" id="miloChat" role="dialog" aria-label="Chat dengan Milo" hidden>
         <header><b>Chat dengan Milo</b><button class="chat-x" type="button" data-action="miloChatClose" aria-label="Tutup chat">${IC_X}</button></header>
@@ -1111,24 +1117,20 @@ function miloHtml() {
         <form class="chat-form" id="miloType"><input id="miloIn" type="text" maxlength="500" autocomplete="off" placeholder="Ketik pertanyaanmu…" aria-label="Pertanyaan untuk Milo"><button class="chat-send" type="submit" aria-label="Kirim">${IC_SEND}</button></form>
       </section>
     </div>
-    <div class="milo-right">
     <div class="milo-ctl-col" role="group" aria-label="Kontrol Milo">
             <button class="ctl-btn" id="miloMicBtn" type="button" data-action="miloMic" data-s="busy" aria-pressed="true" aria-label="Matikan mikrofon">${IC_MIC}<i class="ctl-pulse" aria-hidden="true"></i></button>
             <button class="ctl-btn ctl-stop" id="miloStopBtn" type="button" data-action="miloPotong" aria-label="Potong Milo (Spasi)" title="Potong Milo (Spasi)" hidden>${IC_STOP}</button>
             <button class="ctl-btn" id="miloChatBtn" type="button" data-action="miloChat" aria-expanded="false" aria-controls="miloChat" aria-label="Buka chat">${IC_CHAT}<i class="ctl-dot" hidden></i></button>
     </div>
-    <div class="milo-mascot">
-        <div class="milo-side">
-          <div class="m-bubble" id="mBubble" role="status" aria-live="polite" hidden></div>
-        </div>
-        <button class="mascot-box milo-box" type="button" data-action="mascotPoke" aria-label="Colek Milo">${MASKOT_SVG}</button>
-      </div>
     </div>
-    </div>
-    <div class="milo-heard" id="miloHeard" aria-live="polite"></div>
   </div></main>`;
 }
-const heard = t => { const h = $('#miloHeard'); if (h) h.textContent = t || ''; };
+const stripSet = (h, t) => { const i = h.querySelector('.q-in'); if (!i) return; i.textContent = String(t || '').slice(-300); h.hidden = !t; requestAnimationFrame(() => { h.scrollLeft = h.scrollWidth; }); };
+const heard = t => { // teks hasil pengenalan suara: satu baris di atas papan; kosong = kembali menampilkan pertanyaan terakhir
+  const h = $('#miloQ'); if (!h) return;
+  if (t) { Milo.heardAktif = true; h.classList.add('interim'); stripSet(h, t); }
+  else if (Milo.heardAktif) { Milo.heardAktif = false; h.classList.remove('interim'); stripSet(h, Milo.lastQ || ''); }
+};
 function renderLog() {
   const l = $('#miloLog'); if (!l) return;
   l.innerHTML = Milo.log.length ? Milo.log.map(m => `<div class="chat-msg ${m.who}">${esc(m.teks)}</div>`).join('') : '<div class="chat-empty">Belum ada obrolan. Ngomong aja ke Milo, atau ketik di sini.</div>';
@@ -1332,6 +1334,7 @@ async function askMilo(teks, mode, label) {
 const PETA = { C: 16, R: 10, cw: 50, ch: 48 };
 function petaPapan(host) { // grid terisi (1) atau kosong (0) dari semua tulisan dan goresan di papan
   const g = Array.from({ length: PETA.R }, () => Array(PETA.C).fill(0));
+  for (let r = 7; r < PETA.R; r++) for (let c = 12; c < PETA.C; c++) g[r][c] = 1; // pojok kanan bawah = tempat maskot
   const svg = host && host.querySelector('svg.papan'); if (!svg) return g;
   svg.querySelectorAll('.sk:not(.ph)').forEach(el => {
     let b; try { b = el.getBBox(); } catch (e) { return; }
@@ -1371,7 +1374,7 @@ function muatKotak(g, w, h) { // cari tempat kosong untuk kotak w x h (piksel); 
 }
 function ringkasRuang() { // teks keadaan papan untuk server: isi, kotak gambar, dan area kosong terbesar
   const host = $('#miloBoard'), svg = host && host.querySelector('svg.papan');
-  if (!svg || !svg.querySelector('.sk:not(.ph)')) return 'Papan kosong (seluruh papan 800 x 480 bebas dipakai).';
+  if (!svg || !svg.querySelector('.sk:not(.ph)')) return 'Papan kosong (bebas dipakai kecuali pojok kanan bawah x>600,y>320 tempat maskot).';
   const teks = [...svg.querySelectorAll('text.sk:not(.ph)')].slice(0, 12).map(t => `"${t.textContent.slice(0, 24)}"(${Math.round(t.getAttribute('x'))},${Math.round(t.getAttribute('y'))})`);
   const gb = (svg._gambar || []).map(q => `"${q.apa.slice(0, 40)}" di kotak (${Math.round(q.x)},${Math.round(q.y)},${Math.round(q.w)},${Math.round(q.h)})`);
   const g = petaPapan(host), k1 = kosongTerbesar(g, true), k2 = kosongTerbesar(g, true);
@@ -1382,7 +1385,7 @@ function ringkasRuang() { // teks keadaan papan untuk server: isi, kotak gambar,
 async function miloTulis(pertanyaan, jwb) {
   const tok = ++askTok;
   const host = $('#miloBoard'); if (!host) return;
-  const qEl = $('#miloQ'); if (qEl) { qEl.textContent = pertanyaan || ''; qEl.hidden = !pertanyaan; }
+  Milo.lastQ = pertanyaan || ''; Milo.heardAktif = false; const qEl = $('#miloQ'); if (qEl) { qEl.classList.remove('interim'); stripSet(qEl, Milo.lastQ); }
   if (jwb.speech) logTambah('milo', jwb.speech);
   setEmosi(jwb.emosi, jwb.gerak, 9000);
   if (jwb.reaksi) bicara(jwb.reaksi, 5500);
@@ -1899,6 +1902,13 @@ document.addEventListener('click', e => {
   }
 });
 
+(function () { // strip teks suara: seret dengan mouse atau sentuh untuk menggeser
+  let el = null, x0 = 0, s0 = 0;
+  document.addEventListener('pointerdown', e => { const q = e.target.closest && e.target.closest('#miloQ'); if (!q) return; el = q; x0 = e.clientX; s0 = q.scrollLeft; q.classList.add('drag'); });
+  document.addEventListener('pointermove', e => { if (el && e.pointerType === 'mouse') el.scrollLeft = s0 - (e.clientX - x0); });
+  const stop = () => { if (el) el.classList.remove('drag'); el = null; };
+  document.addEventListener('pointerup', stop); document.addEventListener('pointercancel', stop);
+})();
 document.addEventListener('keydown', e => {
   if (Milo.aktif && Suara.state === 'speaking' && (e.key === ' ' || e.key === 'Escape') && !(e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) { e.preventDefault(); potongMilo(); return; }
   if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('promo-in')) { e.preventDefault(); promoApply(e.target); return; }
