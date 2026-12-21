@@ -695,6 +695,7 @@ function cleanPapan(sk, maks) { // papan 800 x 480: coretan tangan, bentuk penyo
     const warna = WARNA.includes(it.warna) ? it.warna : 'ink';
     const tebal = it.tebal == null ? 0 : NUM(it.tebal, 1, 8);
     const label = stripMd(it.label).replace(/\s+/g, ' ').trim().slice(0, 40);
+    const n0 = items.length;
     switch (kind) {
       case 'path': { const d = cleanPath(it.d); if (d) items.push({ kind, d, label, warna, tebal }); break; }
       case 'coret': {
@@ -712,6 +713,7 @@ function cleanPapan(sk, maks) { // papan 800 x 480: coretan tangan, bentuk penyo
       }
       case 'text': { const text = String(it.text == null ? '' : it.text).replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 48); if (text) items.push({ kind, x: X('x'), y: Y('y'), text, ukuran: NUM(it.ukuran, 14, 60) || 30, rata: it.rata === 'tengah' ? 'tengah' : 'kiri', label: '', warna, tebal: 0 }); break; }
     }
+    if (items.length > n0) items[items.length - 1].saat = Math.max(1, Math.round(NUM(it.saat, 1, 14)) || 1);
   }
   return items;
 }
@@ -861,16 +863,17 @@ function gambarPapan(host, items, dur, instant, opsi) {
     placed = svg._placed = [];
   }
   svg.querySelectorAll('.pen').forEach(p => p.remove());
+  let cur = 1;
   const plan = [], texts = [], seed = (svg._seed = (svg._seed || 7) + items.length * 13 + 1), r = prng(seed);
   const garis = (pts, tajam, warna, tebal) => {
     const d = haluskan(pts, tajam); if (!d) return;
     const el = svgEl('path', { d }); el.setAttribute('class', 'sk stroke w-' + warna); if (tebal) el.style.strokeWidth = tebal;
-    gS.appendChild(el); plan.push({ el, tipe: 'stroke' });
+    gS.appendChild(el); plan.push({ el, tipe: 'stroke', saat: cur });
   };
   const tulis = (str, x, y, size, rata, warna, lbl) => {
     const t = svgEl('text', { x: NUM(x, -10, 810), y: NUM(y, 0, 490) });
     t.style.fontSize = size + 'px'; t.style.textAnchor = rata === 'tengah' ? 'middle' : 'start'; t.textContent = str;
-    t.setAttribute('class', 'sk txt w-' + warna + (lbl ? ' lbl' : '')); gT.appendChild(t); texts.push(t); plan.push({ el: t, tipe: 'teks', n: str.length });
+    t.setAttribute('class', 'sk txt w-' + warna + (lbl ? ' lbl' : '')); gT.appendChild(t); texts.push(t); plan.push({ el: t, tipe: 'teks', n: str.length, saat: cur });
   };
   const labelBentuk = (it) => {
     if (!it.label) return;
@@ -882,9 +885,10 @@ function gambarPapan(host, items, dur, instant, opsi) {
   };
   const gbr = [];
   for (const it of items) {
+    cur = it.saat || 1;
     if (it.kind === 'text') { tulis(it.text, it.x, it.y, it.ukuran, it.rata, it.warna, false); continue; }
     if (it.kind === 'gambar') { gbr.push(it); continue; }
-    if (it.kind === 'path') { const el = svgEl('path', { d: it.d }); el.setAttribute('class', 'sk stroke w-' + it.warna); if (it.tebal) el.style.strokeWidth = it.tebal; gS.appendChild(el); plan.push({ el, tipe: 'stroke' }); continue; }
+    if (it.kind === 'path') { const el = svgEl('path', { d: it.d }); el.setAttribute('class', 'sk stroke w-' + it.warna); if (it.tebal) el.style.strokeWidth = it.tebal; gS.appendChild(el); plan.push({ el, tipe: 'stroke', saat: cur }); continue; }
     for (const g of bentukKeGoresan(it, r)) garis(g.pts, g.tajam, g.warna, g.tebal);
     labelBentuk(it);
   }
@@ -898,6 +902,7 @@ function gambarPapan(host, items, dur, instant, opsi) {
   let at = 0;
   plan.forEach(p => {
     const d = Math.min(2600, Math.max(p.tipe === 'stroke' ? 110 : 260, D * p.w / tot));
+    at = Math.max(at, opsi.tunda ? opsi.tunda(p.saat || 1) : 0);
     p.at = at; p.d = d;
     try {
       if (p.tipe === 'stroke' && p.len > 0) {
@@ -954,11 +959,13 @@ function updVoiceUI() {
 function setState(s) {
   const lama = Suara.state;
   Suara.state = s;
-  if (lama === 'speaking' && s !== 'speaking') Milo.sayUntil = performance.now() + 1200; // gema ruangan sesaat setelah Milo diam
+  if (lama === 'speaking' && s !== 'speaking') Milo.sayUntil = performance.now() + 1600; // gema ruangan sesaat setelah Milo diam
   if (s === 'speaking' && !Suara.raf) Suara.raf = requestAnimationFrame(lipLoop);
   if (s !== 'speaking') setMouth(0);
   updVoiceUI();
-  if (Milo.aktif) { clearTimeout(Milo.tLanjut); Milo.tLanjut = setTimeout(miloLanjut, s === 'idle' ? 500 : 150); } // mic tetap menyala saat Milo berpikir dan bicara, supaya bisa dipotong
+  if (lama === 'speaking' && s !== 'speaking') vadStop();
+  if (s === 'speaking' && store.get('bsm-barge') !== '1') { miloJeda(); vadBuka(); } // mic dijeda selama Milo bicara supaya suaranya sendiri tidak terdengar sebagai kamu
+  if (Milo.aktif) { clearTimeout(Milo.tLanjut); Milo.tLanjut = setTimeout(miloLanjut, s === 'idle' ? (performance.now() < Milo.terimaSampai ? 120 : 500) : 150); } // mic tetap menyala saat Milo berpikir dan bicara, supaya bisa dipotong
 }
 function lipLoop() {
   Suara.raf = 0;
@@ -1092,6 +1099,7 @@ function profilBelajar() {
 const IC_MIC = '<svg class="ic-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path class="ic-slash" d="M4 4l16 16"/></svg>';
 const IC_CHAT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>';
 const IC_STOP = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>';
+const IC_VAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg>';
 const IC_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 const IC_SEND = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg>';
 function miloHtml() {
@@ -1120,6 +1128,7 @@ function miloHtml() {
     <div class="milo-ctl-col" role="group" aria-label="Kontrol Milo">
             <button class="ctl-btn" id="miloMicBtn" type="button" data-action="miloMic" data-s="busy" aria-pressed="true" aria-label="Matikan mikrofon">${IC_MIC}<i class="ctl-pulse" aria-hidden="true"></i></button>
             <button class="ctl-btn ctl-stop" id="miloStopBtn" type="button" data-action="miloPotong" aria-label="Potong Milo (Spasi)" title="Potong Milo (Spasi)" hidden>${IC_STOP}</button>
+            ${VAD_OK ? `<button class="ctl-btn" id="miloVadBtn" type="button" data-action="miloVad" aria-pressed="${vadAktif()}" aria-label="Potong Milo dengan suara" title="Potong Milo dengan suara: ${vadAktif() ? 'nyala' : 'mati'}">${IC_VAD}</button>` : ''}
             <button class="ctl-btn" id="miloChatBtn" type="button" data-action="miloChat" aria-expanded="false" aria-controls="miloChat" aria-label="Buka chat">${IC_CHAT}<i class="ctl-dot" hidden></i></button>
     </div>
     </div>
@@ -1184,7 +1193,7 @@ function miloMulai(id) {
 function miloIzin() {
   if (!SR) { Milo.izin = false; toast('Peramban ini belum mendukung mikrofon. Ketik lewat ikon chat, atau pakai Chrome/Edge.'); return; }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { Milo.izin = true; miloLanjut(); return; }
-  navigator.mediaDevices.getUserMedia({ audio: store.get('bsm-vad') === '1' ? { echoCancellation: true, noiseSuppression: true, autoGainControl: true } : true }).then(st => { const vad = store.get('bsm-vad') === '1'; if (!Milo.aktif || !vad) { st.getTracks().forEach(t => t.stop()); if (!Milo.aktif) return; } else { vadStop(); Milo.stream = st; vadMulai(st); } Milo.izin = true; miloLanjut(); })
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(st => { st.getTracks().forEach(t => t.stop()); if (!Milo.aktif) return; Milo.izin = true; miloLanjut(); })
     .catch(() => { if (!Milo.aktif) return; Milo.izin = false; Milo.tolakMic = true; miloKetik(); toast('Izin mikrofon ditolak. Aktifkan lewat ikon gembok di address bar, atau ketik pertanyaanmu.'); });
 }
 function miloAwal() {
@@ -1216,23 +1225,39 @@ function potongMilo() {
 }
 /* Deteksi suara siswa lewat volume mikrofon (dengan peredam gema peramban): kalau siswa mulai bicara saat Milo bicara, Milo langsung diam,
    tidak menunggu pengenalan kata. Ambang mengikuti volume suara Milo sendiri supaya gemanya tidak dikira siswa. */
+const VAD_OK = !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent); // di HP mic tidak bisa dipakai dua pengguna sekaligus
+const vadAktif = () => VAD_OK && store.get('bsm-vad') !== '0';
 function vadMulai(stream) {
   try {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC || !stream) return;
     Milo.vadCtx = new AC(); const an = Milo.vadCtx.createAnalyser(); an.fftSize = 1024;
     Milo.vadCtx.createMediaStreamSource(stream).connect(an);
-    const buf = new Uint8Array(an.fftSize); let sejak = 0;
+    const buf = new Uint8Array(an.fftSize), kal = []; let sejak = 0, ambang = 0;
+    const mulai = performance.now();
     const loop = () => {
       Milo.vadRaf = 0; if (!Milo.aktif || !Milo.vadCtx) return;
-      if (Suara.state === 'speaking' && !Milo.micOff) {
+      if (Suara.state === 'speaking') {
         an.getByteTimeDomainData(buf); let sum = 0; for (let i = 0; i < buf.length; i++) { const x = (buf[i] - 128) / 128; sum += x * x; }
-        const rms = Math.sqrt(sum / buf.length), amb = Math.max(0.2, 0.12 + Suara.out * 0.8);
-        if (rms > amb) { if (!sejak) sejak = performance.now(); else if (performance.now() - sejak > 700 && performance.now() - Milo.vadMulai > 900) { sejak = 0; potongMilo(); } } else sejak = 0;
-      } else sejak = 0;
+        const rms = Math.sqrt(sum / buf.length), t = performance.now() - mulai;
+        if (t < 1300) kal.push(rms); // kalibrasi: seberapa keras suara Milo sendiri masuk ke mic
+        else {
+          if (!ambang) { kal.sort((p, q) => p - q); const p90 = kal.length ? kal[Math.floor(kal.length * 0.9)] : 0; ambang = Math.max(0.06, p90 * 2.2 + 0.05); }
+          if (rms > ambang) { if (!sejak) sejak = performance.now(); else if (performance.now() - sejak > 450) { sejak = 0; potongMilo(); return; } } else sejak = 0;
+        }
+      }
       Milo.vadRaf = requestAnimationFrame(loop);
     };
-    Milo.vadMulai = performance.now(); Milo.vadRaf = requestAnimationFrame(loop);
+    Milo.vadMulai = mulai; Milo.vadRaf = requestAnimationFrame(loop);
   } catch (e) {}
+}
+function vadBuka() { // mic untuk deteksi suara dibuka HANYA saat Milo bicara (pengenalan suara sedang dijeda), jadi tidak bentrok
+  if (!vadAktif() || Milo.stream || Milo.vadBusy || !navigator.mediaDevices) return;
+  Milo.vadBusy = true;
+  navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(st => {
+    Milo.vadBusy = false;
+    if (Suara.state !== 'speaking' || !Milo.aktif) { st.getTracks().forEach(t => t.stop()); return; }
+    Milo.stream = st; vadMulai(st);
+  }).catch(() => { Milo.vadBusy = false; });
 }
 function vadStop() {
   if (Milo.vadRaf) { cancelAnimationFrame(Milo.vadRaf); Milo.vadRaf = 0; }
@@ -1250,6 +1275,7 @@ function miloJeda() { // tutup mic sementara (Milo sedang berpikir atau bicara)
 }
 function miloLanjut() {
   if (!Milo.aktif || !SR || Milo.tolakMic || Milo.micOff || Milo.izin !== true || Milo.rec) return;
+  if (Suara.state === 'speaking' && store.get('bsm-barge') !== '1') return;
   let rec;
   try { rec = new SR(); } catch (e) { Milo.tolakMic = true; miloKetik(); return; }
   rec.lang = 'id-ID'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
@@ -1382,8 +1408,10 @@ function ringkasRuang() { // teks keadaan papan untuk server: isi, kotak gambar,
   return ('Isi papan sekarang: teks ' + (teks.join(', ') || '-') + (gb.length ? '; gambar ' + gb.join(', ') : '') + '. Area kosong terbesar: ' + (f(k1) || 'tidak ada, papan penuh') + (k2 ? ' dan ' + f(k2) : '') + '.').slice(0, 900);
 }
 
+const nunggu = ms => new Promise(ok => setTimeout(ok, ms));
+const kalimatSpeech = t => String(t || "").split(/(?<=[.!?…])\s+/).filter(x => x.trim());
 async function miloTulis(pertanyaan, jwb) {
-  const tok = ++askTok;
+  const tok = ++askTok, t0 = performance.now();
   const host = $('#miloBoard'); if (!host) return;
   Milo.lastQ = pertanyaan || ''; Milo.heardAktif = false; const qEl = $('#miloQ'); if (qEl) { qEl.classList.remove('interim'); stripSet(qEl, Milo.lastQ); }
   if (jwb.speech) logTambah('milo', jwb.speech);
@@ -1391,36 +1419,45 @@ async function miloTulis(pertanyaan, jwb) {
   if (jwb.reaksi) bicara(jwb.reaksi, 5500);
   ucapkan(jwb.speech, jwb.audio); // suara dan maskot langsung jalan; papan hanya disentuh bila jawabannya memang butuh visual
   if (!jwb.papan.length) return; // obrolan biasa: papan dibiarkan seperti semula
-  const tambah = !!jwb.lanjut && !!host.querySelector('svg.papan');
+  // Waktu tampil tiap item = posisi kalimat yang menyebutnya di dalam ucapan (field "saat")
+  const dur = durUcap(jwb), kal = kalimatSpeech(jwb.speech), tot = kal.join(' ').length || 1;
+  const mulaiMs = n => { let c = 0; for (let i = 0; i < Math.min(n - 1, kal.length); i++) c += kal[i].length + 1; return (c / tot) * dur * 0.95; };
+  const tunda = n => Math.max(0, mulaiMs(n) - (performance.now() - t0));
+  let tambah = !!jwb.lanjut && !!host.querySelector('svg.papan');
+  const gambarItems = jwb.papan.filter(i => i.kind === 'gambar');
+  if (tambah) for (const g of gambarItems) { // kotak gambar yang menabrak isi papan dipindah ke tempat kosong
+    const pk = petaPapan(host); let w = g.w, h = g.h, t = null;
+    for (let k = 0; k < 4 && !t; k++, w *= 0.8, h *= 0.8) { t = muatKotak(pk, w, h); if (t) { g.x = t.x; g.y = t.y; g.w = Math.round(w); g.h = Math.round(h); } }
+  }
+  // pesanan gambar dikirim sekarang (butuh beberapa detik), tampilnya nanti tepat saat dibahas
+  const janji = new Map();
+  for (const g of gambarItems) janji.set(g, FB_ON() && BSM_FB.gambarAI ? BSM_FB.gambarAI(g.apa, { x: g.x, y: g.y, w: g.w, h: g.h, tema: String(pertanyaan || '').slice(0, 200) }).catch(() => null) : Promise.resolve(null));
+  const t1 = tunda(Math.min(...jwb.papan.map(i => i.saat || 1)));
+  if (t1 > 700) { await nunggu(t1); if (tok !== askTok || !host.isConnected) return; }
+  tambah = tambah && !!host.querySelector('svg.papan');
   if (!tambah && host.firstChild && !reduceMotion) { // papan lama dihapus dulu, lalu Milo menulis dari nol
     host.firstChild.style.transition = 'opacity .35s'; host.firstChild.style.opacity = 0;
-    await new Promise(r => setTimeout(r, 380));
+    await nunggu(380);
     if (tok !== askTok || !host.isConnected) return;
   }
-  const gbr = gambarPapan(host, jwb.papan, durUcap(jwb), false, { tambah });
+  const gbr = gambarPapan(host, jwb.papan, Math.max(1800, dur - (performance.now() - t0)), false, { tambah, tunda });
   const sv = host.querySelector('svg.papan'); if (sv && !sv._gambar) sv._gambar = [];
-  for (const g of gbr) { // kotak gambar dipindah ke tempat kosong bila menabrak isi papan yang sudah ada
-    if (tambah) {
-      const pk = petaPapan(host); let w = g.w, h = g.h, t = null;
-      for (let k = 0; k < 4 && !t; k++, w *= 0.8, h *= 0.8) { t = muatKotak(pk, w, h); if (t) { g.x = t.x; g.y = t.y; g.w = Math.round(w); g.h = Math.round(h); } }
-    }
-    if (sv) sv._gambar.push({ apa: g.apa, x: g.x, y: g.y, w: g.w, h: g.h });
-    mintaGambar(g, tok, pertanyaan);
-  }
+  for (const g of gbr) { if (sv) sv._gambar.push({ apa: g.apa, x: g.x, y: g.y, w: g.w, h: g.h }); tampilGambar(g, janji.get(g), tok, tunda(g.saat || 1)); }
 }
-async function mintaGambar(g, tok, tema) { // ilustrator menggambar kotak g sebagai coretan tangan, muncul sambil Milo bicara
-  const host = $('#miloBoard'); if (!host || !FB_ON() || !BSM_FB.gambarAI) return;
-  const svg = host.querySelector('svg.papan'); if (!svg) return;
-  const ph = svgEl('text', { x: g.x + g.w / 2, y: g.y + g.h / 2 }); ph.setAttribute('class', 'sk txt lbl ph'); ph.style.textAnchor = 'middle'; ph.textContent = '✎ Milo lagi gambar…'; svg.appendChild(ph);
-  try {
-    const r = await BSM_FB.gambarAI(g.apa, { x: g.x, y: g.y, w: g.w, h: g.h, tema: String(tema || '').slice(0, 200) });
-    ph.remove();
-    if (tok !== askTok || !host.isConnected || !host.contains(svg)) return;
-    const items = cleanPapan(r && r.items, 120);
-    if (!items.length) return;
-    const n = items.filter(i => i.kind === 'coret').length;
-    gambarPapan(host, items, Math.min(16000, 3500 + n * 230), false, { tambah: true });
-  } catch (e) { ph.remove(); }
+async function tampilGambar(g, janji, tok, ms) { // gambar tampil bertahap saat bahasannya tiba (atau segera setelah selesai dibuat, kalau telat)
+  const host = $('#miloBoard'), svg = host && host.querySelector('svg.papan'); if (!svg || !janji) return;
+  const t = performance.now(); let ph = null;
+  const tPh = setTimeout(() => { if (tok === askTok && svg.isConnected) { ph = svgEl('text', { x: g.x + g.w / 2, y: g.y + g.h / 2 }); ph.setAttribute('class', 'sk txt lbl ph'); ph.style.textAnchor = 'middle'; ph.textContent = '✎ Milo lagi gambar…'; svg.appendChild(ph); } }, ms);
+  let r = null;
+  try { r = await janji; } catch (e) {}
+  clearTimeout(tPh);
+  const sisa = ms - (performance.now() - t); if (sisa > 0) await nunggu(sisa);
+  if (ph) ph.remove();
+  if (tok !== askTok || !host.isConnected || !host.contains(svg)) return;
+  const items = cleanPapan(r && r.items, 120);
+  if (!items.length) return;
+  const n = items.filter(i => i.kind === 'coret').length;
+  gambarPapan(host, items, Math.min(16000, 3500 + n * 230), false, { tambah: true });
 }
 
 const MASKOT_SVG = `<svg class="mascot" data-state="idle" data-emosi="netral" viewBox="0 0 120 140" aria-hidden="true" focusable="false">
@@ -1890,6 +1927,7 @@ document.addEventListener('click', e => {
     case 'wbSkip': boardSkip = true; break;
     case 'mascotPoke': if (Milo.aktif && Suara.state === 'speaking') potongMilo(); else colek(); break;
     case 'miloPotong': potongMilo(); break;
+    case 'miloVad': { const on = !vadAktif(); store.set('bsm-vad', on ? '1' : '0'); if (!on) vadStop(); const b = $('#miloVadBtn'); if (b) { b.setAttribute('aria-pressed', String(on)); b.title = 'Potong Milo dengan suara: ' + (on ? 'nyala' : 'mati'); } toast(on ? 'Kamu bisa memotong Milo dengan bicara. Kalau Milo terpotong sendiri, matikan atau pakai headphone.' : 'Potong lewat suara dimatikan. Pakai tombol Stop atau Spasi.'); break; }
     case 'miloMic': toggleMiloMic(); break;
     case 'miloChat': { const c = $('#miloChat'); if (c && !c.hidden) tutupChat(); else bukaChat(); break; }
     case 'miloChatClose': tutupChat(); break;
