@@ -1108,11 +1108,11 @@ function miloHtml() {
     <div class="milo-top">${kembali}<h1>Ngobrol sama Milo.ai</h1></div>
     <div class="milo-layout">
     <div class="milo-frame">
-      <div class="milo-q" id="miloQ" aria-live="polite" hidden><span class="q-in"></span></div>
       <div class="milo-stage">
         <div class="milo-board" id="miloBoard" aria-label="Papan tulis Milo"></div>
         <div class="milo-start" id="miloStart" hidden>Ketuk di mana saja untuk mulai ngobrol sama Milo</div>
       </div>
+      <div class="milo-q" id="miloQ" aria-live="polite" hidden><span class="q-in"></span></div>
       <div class="milo-mascot">
         <div class="milo-side">
           <div class="m-bubble" id="mBubble" role="status" aria-live="polite" hidden></div>
