@@ -1076,13 +1076,48 @@ function ucapAudio(a, tok) {
   });
 }
 const simpananSuara = new Map(); // teks yang sama (mis. colekan) tidak dibuat ulang
+/* Simpanan suara di perangkat (IndexedDB), supaya teks yang sama tidak memakai kuota TTS lagi.
+   Ganti VERSI_SUARA kalau suara/model TTS di server diganti. Kalau IndexedDB gagal, diam-diam lewati. */
+const VERSI_SUARA = 'v1', MAKS_SIMPAN = 100;
+let dbSuaraP = null;
+const dbSuara = () => dbSuaraP || (dbSuaraP = new Promise(ok => {
+  try {
+    const r = indexedDB.open('bsm-suara', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('audio', { keyPath: 'k' }).createIndex('t', 't');
+    r.onsuccess = () => ok(r.result); r.onerror = () => ok(null);
+  } catch (e) { ok(null); }
+}));
+async function ambilSuara(k) {
+  const db = await dbSuara(); if (!db) return null;
+  return new Promise(ok => {
+    try {
+      const r = db.transaction('audio').objectStore('audio').get(VERSI_SUARA + '|' + k);
+      r.onsuccess = () => ok(r.result ? r.result.a : null); r.onerror = () => ok(null);
+    } catch (e) { ok(null); }
+  });
+}
+async function taruhSuara(k, a) {
+  const db = await dbSuara(); if (!db) return;
+  try {
+    const st = db.transaction('audio', 'readwrite').objectStore('audio');
+    st.put({ k: VERSI_SUARA + '|' + k, a, t: Date.now() });
+    st.count().onsuccess = e => { // penuh: buang yang paling lama
+      let lebih = e.target.result - MAKS_SIMPAN;
+      if (lebih > 0) st.index('t').openCursor().onsuccess = ev => { const c = ev.target.result; if (c && lebih-- > 0) { c.delete(); c.continue(); } };
+    };
+  } catch (e) { console.warn('Suara tidak tersimpan:', e); }
+}
 async function ucapServer(text, tok) {
   const emosi = Mood.e, kunci = emosi + '|' + text;
   try {
     let a = simpananSuara.get(kunci);
     if (!a) {
-      a = cleanAudio((await BSM_FB.tts(text, emosi)).audio);
-      if (!a) throw new Error('Server tidak mengirim audio');
+      a = cleanAudio(await ambilSuara(kunci));
+      if (!a) {
+        a = cleanAudio((await BSM_FB.tts(text, emosi)).audio);
+        if (!a) throw new Error('Server tidak mengirim audio');
+        taruhSuara(kunci, a);
+      }
       simpananSuara.set(kunci, a);
       if (simpananSuara.size > 30) simpananSuara.delete(simpananSuara.keys().next().value);
     }
