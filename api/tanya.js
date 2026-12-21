@@ -439,6 +439,17 @@ module.exports = async (req, res) => {
   let data = req.body;
   if (typeof data === "string") { try { data = JSON.parse(data); } catch (e) { data = {}; } }
   data = data || {};
+
+  /* ---- Mode tts: hanya membuat suara untuk teks di luar jawaban AI (colekan, narasi papan, pesan gagal) ---- */
+  if (data.mode === "tts") {
+    const teks = potong(data.teks, 1500);
+    if (!teks) return out(400, { error: "Teks kosong." });
+    const lim = Number(process.env.LIMIT_HARIAN) || LIMIT_DEFAULT;
+    if (!(await pakaiKuota(uid + "_s", lim * 3))) return out(429, { error: "Batas suara harian tercapai." });
+    const audio = await buatSuara({ speech: teks, suara: "", emosi: pilih(data.emosi, EMOSI_OK, "netral") }, process.env);
+    return audio ? out(200, { audio }) : out(502, { error: "Suara gagal dibuat." });
+  }
+
   const pertanyaan = potong(data.pertanyaan, MAX_PERTANYAAN);
   if (!pertanyaan) return out(400, { error: "Pertanyaan tidak boleh kosong." });
 
