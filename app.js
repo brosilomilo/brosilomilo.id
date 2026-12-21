@@ -1032,32 +1032,75 @@ function ucapWebSpeech(text, tok) {
   });
   setTimeout(() => { if (tok === Suara.tok && Suara.state !== 'speaking' && !window.speechSynthesis.speaking) setState('idle'); }, 5000); // jaga-jaga bila peramban tidak pernah mulai bicara
 }
-function ucapAudio(a, text, tok) {
-  let el;
-  try { el = new Audio('data:' + a.mime + ';base64,' + a.data); } catch (e) { ucapWebSpeech(text, tok); return; }
-  Suara.audio = el;
+/* Satu pemutar audio untuk semua suara. "Dibuka kuncinya" pada sentuhan pertama supaya
+   peramban (terutama di HP) tetap mengizinkan suara saat siswa hanya berbicara. */
+const pemutar = new Audio();
+const HENING = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==';
+let terbuka = false, tertunda = null;
+function siapkanAnalyser() {
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
-    if (AC) {
-      Suara.ctx = Suara.ctx || new AC();
-      const src = Suara.ctx.createMediaElementSource(el), an = Suara.ctx.createAnalyser();
-      an.fftSize = 512; src.connect(an); an.connect(Suara.ctx.destination);
-      Suara.ana = an; Suara.buf = new Uint8Array(an.fftSize);
-      if (Suara.ctx.state === 'suspended') Suara.ctx.resume();
+    if (!AC) return;
+    if (!Suara.ctx) {
+      Suara.ctx = new AC();
+      const src = Suara.ctx.createMediaElementSource(pemutar); // hanya boleh sekali per elemen
+      Suara.anaTetap = Suara.ctx.createAnalyser(); Suara.anaTetap.fftSize = 512;
+      src.connect(Suara.anaTetap); Suara.anaTetap.connect(Suara.ctx.destination);
     }
-  } catch (e) { Suara.ana = null; Suara.buf = null; }
-  el.onplay = () => { if (tok === Suara.tok) setState('speaking'); };
-  el.onended = () => { if (tok === Suara.tok) setState('idle'); };
-  el.onerror = () => { if (tok === Suara.tok) { Suara.audio = null; Suara.ana = null; ucapWebSpeech(text, tok); } };
-  const p = el.play(); if (p && p.catch) p.catch(() => { if (tok === Suara.tok) { Suara.audio = null; Suara.ana = null; ucapWebSpeech(text, tok); } });
+    if (Suara.ctx.state !== 'running') Suara.ctx.resume();
+  } catch (e) { console.warn('Analyser suara gagal:', e); }
+}
+function bukaSuara() {
+  siapkanAnalyser();
+  if (tertunda) { const t = tertunda; tertunda = null; if (t.tok === Suara.tok) ucapAudio(t.a, t.tok); terbuka = true; return; }
+  if (terbuka || Suara.audio) return;
+  pemutar.src = HENING;
+  const p = pemutar.play();
+  if (p && p.then) p.then(() => { terbuka = true; }).catch(() => {});
+}
+['pointerup', 'touchend', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, bukaSuara, true));
+function ucapAudio(a, tok) {
+  siapkanAnalyser();
+  Suara.audio = pemutar;
+  Suara.ana = Suara.anaTetap || null; Suara.buf = Suara.ana ? new Uint8Array(Suara.ana.fftSize) : null;
+  pemutar.onplay = () => { if (tok === Suara.tok) setState('speaking'); };
+  pemutar.onended = () => { if (tok === Suara.tok) setState('idle'); };
+  pemutar.onerror = () => { if (tok === Suara.tok) { console.warn('Audio rusak:', pemutar.error); setState('idle'); } };
+  pemutar.src = 'data:' + a.mime + ';base64,' + a.data;
+  const p = pemutar.play();
+  if (p && p.catch) p.catch(e => {
+    if (tok !== Suara.tok) return;
+    console.warn('Suara ditolak peramban:', e && e.name, e && e.message);
+    if (e && e.name === 'NotAllowedError') { tertunda = { a, tok }; toast('Ketuk layar sekali supaya suara Milo terdengar.'); }
+    setState('idle');
+  });
+}
+const simpananSuara = new Map(); // teks yang sama (mis. colekan) tidak dibuat ulang
+async function ucapServer(text, tok) {
+  const emosi = Mood.e, kunci = emosi + '|' + text;
+  try {
+    let a = simpananSuara.get(kunci);
+    if (!a) {
+      a = cleanAudio((await BSM_FB.tts(text, emosi)).audio);
+      if (!a) throw new Error('Server tidak mengirim audio');
+      simpananSuara.set(kunci, a);
+      if (simpananSuara.size > 30) simpananSuara.delete(simpananSuara.keys().next().value);
+    }
+    if (tok === Suara.tok) ucapAudio(a, tok);
+  } catch (e) {
+    console.warn('Suara Gemini gagal:', e && e.message);
+    if (tok === Suara.tok) setState('idle'); // sengaja tidak memakai suara bot peramban
+  }
 }
 function ucapkan(text, audio) {
   hentikanSuara();
+  tertunda = null;
   Milo.say = kataSet(text);
   if (!text && !audio) { setState('idle'); return; }
   const tok = Suara.tok;
-  if (audio) ucapAudio(audio, text, tok); else ucapWebSpeech(text, tok);
-  if (!SPEECH_OK && !audio) setState('idle');
+  if (audio) ucapAudio(audio, tok);
+  else if (FB_ON()) ucapServer(text, tok);
+  else ucapWebSpeech(text, tok); // mode lokal tanpa server
 }
 
 /* =====================================================================
@@ -1624,7 +1667,7 @@ function colek() { // dicolek berkali-kali: kaget, geli, kesal, marah, lalu sedi
   const r = R[Math.min(Mood.pokes, R.length) - 1];
   setEmosi(r[0], r[1], r[0] === 'sedih' ? 9000 : 5000);
   bicara(r[2], 3800);
-  if (SPEECH_OK && Suara.state === 'idle') { hentikanSuara(); ucapWebSpeech(r[2], Suara.tok); }
+  if (Suara.state === 'idle') ucapkan(r[2], null);
 }
 function touchIdle() { // ada aktivitas: batalkan kantuk, mulai hitung ulang
   clearTimeout(Mood.idleT);
