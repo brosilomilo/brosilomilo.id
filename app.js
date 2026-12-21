@@ -2079,3 +2079,45 @@ window.addEventListener('hashchange', route);
 const promoReady = loadPromos();
 route();
 loadQuestions();
+
+/* ---------- Milo bisa diseret ke mana saja (halaman Milo.ai) ---------- */
+(function () {
+  let g = null, baruDiseret = 0;
+  const batas = (v, a, b) => Math.min(b, Math.max(a, v));
+  document.addEventListener('pointerdown', e => {
+    const box = e.target.closest && e.target.closest('.milo-box');
+    if (!box || e.button) return;
+    const w = box.closest('.milo-mascot'), r = box.getBoundingClientRect(), x = w._x || 0, y = w._y || 0;
+    g = { box, w, id: e.pointerId, sx: e.clientX, sy: e.clientY, x, y, geser: false,
+      minX: x - r.left, maxX: x + document.documentElement.clientWidth - r.right,
+      minY: y - r.top, maxY: y + window.innerHeight - r.bottom };
+    try { box.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  document.addEventListener('pointermove', e => {
+    if (!g || e.pointerId !== g.id) return;
+    const dx = e.clientX - g.sx, dy = e.clientY - g.sy;
+    if (!g.geser) {
+      if (Math.hypot(dx, dy) < 8) return; // gerakan kecil tetap dianggap colekan
+      g.geser = true; g.w.classList.add('diseret');
+      touchIdle(); setEmosi('kaget', 'diam', 20000); bicara('Waa, aku terbang!', 20000);
+    }
+    g.w._x = batas(g.x + dx, g.minX, g.maxX); g.w._y = batas(g.y + dy, g.minY, g.maxY);
+    g.w.style.translate = g.w._x + 'px ' + g.w._y + 'px';
+    g.w.style.setProperty('--miring', batas((e.movementX || 0) * 2, -18, 18) + 'deg');
+  });
+  const lepas = e => {
+    if (!g || e.pointerId !== g.id) return;
+    if (g.geser) {
+      baruDiseret = performance.now();
+      g.w.classList.remove('diseret');
+      const r = [['senang', 'melompat', 'Hehe, seru! Lagi dong.'], ['bingung', 'menggeleng', 'Aduh, pusing aku…'], ['kesal', 'menggeleng', 'Pelan-pelan dong!']][Math.floor(Math.random() * 3)];
+      setEmosi(r[0], r[1], 4000); bicara(r[2], 3000); touchIdle();
+    }
+    g = null;
+  };
+  document.addEventListener('pointerup', lepas);
+  document.addEventListener('pointercancel', lepas);
+  document.addEventListener('click', e => { // selesai menyeret jangan dihitung colekan
+    if (performance.now() - baruDiseret < 250 && e.target.closest && e.target.closest('.milo-box')) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
+})();
