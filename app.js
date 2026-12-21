@@ -1105,22 +1105,24 @@ function miloHtml() {
         <div class="milo-board" id="miloBoard" aria-label="Papan tulis Milo"></div>
         <div class="milo-start" id="miloStart" hidden>Ketuk di mana saja untuk mulai ngobrol sama Milo</div>
       </div>
-      <div class="milo-mascot">
-        <div class="milo-side">
-          <div class="m-bubble" id="mBubble" role="status" aria-live="polite" hidden></div>
-        </div>
-        <button class="mascot-box milo-box" type="button" data-action="mascotPoke" aria-label="Colek Milo">${MASKOT_SVG}</button>
-      </div>
       <section class="milo-chat" id="miloChat" role="dialog" aria-label="Chat dengan Milo" hidden>
         <header><b>Chat dengan Milo</b><button class="chat-x" type="button" data-action="miloChatClose" aria-label="Tutup chat">${IC_X}</button></header>
         <div class="chat-log" id="miloLog" role="log" aria-live="polite"></div>
         <form class="chat-form" id="miloType"><input id="miloIn" type="text" maxlength="500" autocomplete="off" placeholder="Ketik pertanyaanmu…" aria-label="Pertanyaan untuk Milo"><button class="chat-send" type="submit" aria-label="Kirim">${IC_SEND}</button></form>
       </section>
     </div>
+    <div class="milo-right">
     <div class="milo-ctl-col" role="group" aria-label="Kontrol Milo">
             <button class="ctl-btn" id="miloMicBtn" type="button" data-action="miloMic" data-s="busy" aria-pressed="true" aria-label="Matikan mikrofon">${IC_MIC}<i class="ctl-pulse" aria-hidden="true"></i></button>
             <button class="ctl-btn ctl-stop" id="miloStopBtn" type="button" data-action="miloPotong" aria-label="Potong Milo (Spasi)" title="Potong Milo (Spasi)" hidden>${IC_STOP}</button>
             <button class="ctl-btn" id="miloChatBtn" type="button" data-action="miloChat" aria-expanded="false" aria-controls="miloChat" aria-label="Buka chat">${IC_CHAT}<i class="ctl-dot" hidden></i></button>
+    </div>
+    <div class="milo-mascot">
+        <div class="milo-side">
+          <div class="m-bubble" id="mBubble" role="status" aria-live="polite" hidden></div>
+        </div>
+        <button class="mascot-box milo-box" type="button" data-action="mascotPoke" aria-label="Colek Milo">${MASKOT_SVG}</button>
+      </div>
     </div>
     </div>
     <div class="milo-heard" id="miloHeard" aria-live="polite"></div>
