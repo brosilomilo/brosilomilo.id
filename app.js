@@ -1511,16 +1511,23 @@ const MASKOT_SVG = `<svg class="mascot" data-state="idle" data-emosi="netral" vi
     <rect class="m-torso" x="34" y="86" width="52" height="44" rx="18"/>
     <g class="m-arm-r"><path d="M86 96 Q104 88 102 68"/><rect class="m-chalk" x="98" y="56" width="8" height="16" rx="2" transform="rotate(8 102 64)"/></g>
     <g class="m-head">
+      <path class="m-hair m-hair-back" d="M78.5 22.0 L68.2 7.7 L53.6 17.6 L36.0 12.4 L31.7 30.2 L15.8 37.9 L23.0 54.0 L15.8 70.1 L31.7 77.8 L42.7 83.9 L54.0 88.0 L66.0 88.0 L77.2 83.9 L96.0 84.2 L94.8 66.7 L108.0 54.0 L94.8 41.3 L96.0 23.8 L78.5 22.0 Z"/>
       <circle class="m-face" cx="60" cy="54" r="34"/>
-      <path class="m-hair" d="M26 50 Q28 18 60 18 Q92 18 94 50 Q78 34 60 36 Q42 34 26 50 Z"/>
+      <path class="m-hair m-bangs" d="M26.6 49 A34 34 0 0 1 54.1 20.5 L57 37 L50 31 L49 42 L42 34 L38 43 L33 36 L30 44 Z"/>
+      <g class="m-cap" transform="rotate(-12 66 30)">
+        <path class="m-cap-dome" d="M46 41 Q43 17 66 14 Q92 14 94 38 Q70 31 46 41 Z"/>
+        <path class="m-cap-brim" d="M88 33 Q108 31 108 45 Q99 51 89 44 Z"/>
+        <rect class="m-cap-emblem" x="60" y="22" width="11" height="5.5" rx="2.5" transform="rotate(-32 65 25)"/>
+      </g>
       <circle class="m-cheek" cx="38" cy="68" r="5"/><circle class="m-cheek" cx="82" cy="68" r="5"/>
       <g class="m-look">
         <g class="m-eyes"><ellipse cx="47" cy="56" rx="4" ry="5"/><ellipse cx="73" cy="56" rx="4" ry="5"/></g>
         <g class="m-eyes-up"><path d="M41 59 Q47 50 53 59"/><path d="M67 59 Q73 50 79 59"/></g>
         <g class="m-eyes-sleep"><path d="M41 56 Q47 62 53 56"/><path d="M67 56 Q73 62 79 56"/></g>
       </g>
-      <path class="m-brow m-brow-l" d="M39 44 L55 44"/><path class="m-brow m-brow-r" d="M65 44 L81 44"/>
-      <path class="m-smile" d="M50 70 Q60 78 70 70"/>
+      <path class="m-lid" d="M41.5 51.5 L52.5 51.5 M67.5 51.5 L78.5 51.5"/>
+      <path class="m-brow m-brow-l" d="M41 44 L53 44"/><path class="m-brow m-brow-r" d="M67 44 L79 44"/>
+      <path class="m-smile" d="M52 74 Q61 77 70 71"/>
       <path class="m-mouth-sad" d="M51 77 Q60 68 69 77"/>
       <path class="m-mouth-open" d="M47 67 Q60 88 73 67 Z"/>
       <path class="m-mouth-flat" d="M52 74 L68 74"/>
