@@ -695,3 +695,24 @@ a{color:inherit;text-decoration:none}
 @media (max-width:640px){.milo-page{--milo-res:60px}}
 
 #miloVadBtn[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+
+/* ---------- Karakter baru Milo: rambut merah muda berduri, topi miring, kaos merah (gaya vektor bulat) ---------- */
+.mascot .m-face{fill:#C4A391}
+.mascot .m-hair{fill:#AE6A6A;stroke:#3b2f2f;stroke-width:2;stroke-linejoin:round}
+.mascot .m-hair-back{stroke-width:2.2}
+.mascot .m-cap-dome{fill:#C1ABAB;stroke:#3b2f2f;stroke-width:2.2;stroke-linejoin:round}
+.mascot .m-cap-brim{fill:#B190AB;stroke:#3b2f2f;stroke-width:2.2;stroke-linejoin:round}
+.mascot .m-cap-emblem{fill:#8A4D5B}
+.mascot .m-torso{fill:#AA2222}
+.mascot .m-arm-l path,.mascot .m-arm-r path{stroke:#C4A391}
+.mascot .m-cheek{fill:#B8736F;opacity:.4}
+.mascot .m-smile{stroke:#6e3a3a}
+.mascot .m-lid{fill:none;stroke:#3b2f2f;stroke-width:2.6;stroke-linecap:round;transition:opacity .2s}
+.mascot:is([data-emosi="kaget"],[data-emosi="semangat"],[data-emosi="senang"],[data-emosi="bangga"],[data-emosi="malu"],[data-emosi="ngantuk"]) .m-lid{opacity:0}
+.mascot[data-emosi="kesal"] .m-face{fill:#CC9680}
+.mascot[data-emosi="marah"] .m-face{fill:#D4806C}
+.mascot[data-emosi="sedih"] .m-face{fill:#C9AE9F}
+.mascot:is([data-emosi="malu"]) .m-cheek{opacity:.85}
+.mascot:is([data-emosi="senang"],[data-emosi="semangat"],[data-emosi="bangga"]) .m-cheek{opacity:.6}
+.mascot .m-brow{stroke-width:2.4}
+.mascot .m-lid{stroke-width:2.2}
