@@ -693,3 +693,5 @@ a{color:inherit;text-decoration:none}
 .milo-page{--milo-res:156px}
 @media (min-width:1700px){.milo-page{--milo-res:100px}}
 @media (max-width:640px){.milo-page{--milo-res:60px}}
+
+#miloVadBtn[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
