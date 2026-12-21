@@ -688,3 +688,24 @@ a{color:inherit;text-decoration:none}
 .milo-mascot{position:static;justify-content:flex-end;margin-top:6px;max-width:100%}
 .milo-page{--milo-res:330px}
 @media (max-width:640px){.milo-page{--milo-res:60px}}
+
+/* ---------- Maskot di kolom kanan (di luar papan), papan kembali besar ---------- */
+.milo-page{--milo-res:118px;--rw:clamp(110px,10.5vw,190px)}
+.milo-layout{align-items:stretch}
+.milo-layout::before{width:var(--rw)}
+.milo-right{flex:none;width:var(--rw);display:flex;flex-direction:column;align-items:center;gap:12px}
+.milo-right .milo-ctl-col{width:100%}
+.milo-right .milo-mascot{position:static;margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:6px;max-width:100%;width:100%}
+.milo-right .milo-side{margin:0;width:100%;align-items:center}
+.milo-right .milo-side .m-bubble{max-width:100%;align-self:center;font-size:.76rem}
+.milo-right .milo-side .m-bubble::before{left:50%;right:auto;margin-left:-5px}
+.milo-right .milo-box{width:100%;max-width:190px}
+@media (min-width:1700px){.milo-page{--milo-res:60px}}
+@media (max-width:640px){
+  .milo-page{--milo-res:60px}
+  .milo-right{display:contents}
+  .milo-right .milo-mascot{order:3;flex-direction:row;justify-content:flex-end;align-items:flex-end;width:100%;margin-top:0}
+  .milo-right .milo-side{width:auto}
+  .milo-right .milo-side .m-bubble{max-width:min(280px,60vw);font-size:.8rem}
+  .milo-right .milo-box{width:96px}
+}
