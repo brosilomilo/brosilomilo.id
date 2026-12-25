@@ -2051,6 +2051,7 @@ window.addEventListener('beforeunload', e => { if (S.view === 'exam') { e.preven
     if ((btn.getAttribute('aria-expanded') === 'true') === buka) return;
     btn.setAttribute('aria-expanded', buka);
     siteNav.classList.toggle('ditarik', buka);
+    siteNav.dataset.jeda = Date.now();   // tinggi buku berubah, jangan dianggap digulir pengguna
     if (buka) { const m = $('#tarikMilo').firstElementChild; m.dataset.emosi = 'senang'; m.dataset.gerak = 'melambai'; }
     pindahPita();
   };
@@ -2060,6 +2061,29 @@ window.addEventListener('beforeunload', e => { if (S.view === 'exam') { e.preven
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') atur(false); });
   window.addEventListener('hashchange', () => atur(false));
+})();
+
+/* ---------- Buku naik saat digulir; pita menurunkannya lagi ---------- */
+(function () {
+  const pita = $('#pita'); if (!pita) return;
+  const wrap = pita.parentElement;
+  let patokan = 0;   // posisi gulir saat buku dibuka lewat pita
+  const tutup = ya => {
+    if (ya) siteNav.style.setProperty('--tutup', (wrap.offsetHeight - $('#tarik').offsetHeight + 17) + 'px');
+    siteNav.classList.toggle('tutup', ya);
+  };
+  window.addEventListener('scroll', () => {
+    const y = window.scrollY;
+    if (Date.now() - (siteNav.dataset.jeda || 0) < 700) { patokan = y; return; }
+    if (y < 40) tutup(false);
+    else if (!siteNav.classList.contains('ditarik') && !siteNav.classList.contains('tutup') && Math.abs(y - patokan) > 60) tutup(true);
+  }, { passive: true });
+  pita.addEventListener('click', () => {
+    patokan = window.scrollY;
+    if (siteNav.classList.contains('tutup')) tutup(false);
+    else if (window.scrollY >= 40) tutup(true);
+  });
+  wrap.addEventListener('focusin', e => { if (e.target !== pita && e.target.matches(':focus-visible')) { patokan = window.scrollY; tutup(false); } });
 })();
 
 /* ---------- Mulai ---------- */
