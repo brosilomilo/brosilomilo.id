@@ -24,9 +24,7 @@ const JALUR = {
   TKA:  { nama: 'TKA',  judul: 'Tes Kemampuan Akademik', detikPerSoal: 150,
           desk: 'Latihan kemampuan akademik dasar: matematika, bahasa Indonesia, dan IPA.' },
   SNBT: { nama: 'SNBT', judul: 'Seleksi Nasional Berdasarkan Tes', detikPerSoal: 180,
-          desk: 'Simulasi tes potensi skolastik, literasi, dan penalaran dalam 7 subtes.' },
-  CPNS: { nama: 'CPNS', judul: 'Seleksi Kompetensi Dasar (SKD)', detikPerSoal: 120,
-          desk: 'Latihan SKD: Tes Wawasan Kebangsaan, Intelegensia Umum, dan Karakteristik Pribadi.' }
+          desk: 'Simulasi tes potensi skolastik, literasi, dan penalaran dalam 7 subtes.' }
 };
 
 /* Daftar subtes per jalur. Field "subtes" di questions.json harus sama dengan "kode" di sini.
@@ -45,11 +43,6 @@ const SUBTES = {
     { kode: 'LBI', nama: 'Literasi Bahasa Indonesia' },
     { kode: 'LBE', nama: 'Literasi Bahasa Inggris' },
     { kode: 'PM',  nama: 'Penalaran Matematika' }
-  ],
-  CPNS: [
-    { kode: 'TWK', nama: 'Tes Wawasan Kebangsaan' },
-    { kode: 'TIU', nama: 'Tes Intelegensia Umum' },
-    { kode: 'TKP', nama: 'Tes Karakteristik Pribadi' }
   ]
 };
 
@@ -83,15 +76,6 @@ function irtSkor(j, theta) {
   const c = IRT[j], t = Math.max(-3, Math.min(3, theta));
   return Math.round(Math.min(c.max, Math.max(c.min, c.acuan + (c.max - c.min) / 6 * t)));
 }
-
-/* CPNS (SKD): poin benar TWK/TIU, ambang batas acuan, dan skor maksimal resmi tiap subtes.
-   Ambang batas simulasi diskalakan proporsional terhadap jumlah soal demo.
-   Sesuaikan angka acuan jika aturan seleksi berubah. */
-const SKD = {
-  poinBenar: 5,
-  ambang:    { TWK: 65,  TIU: 80,  TKP: 166 },
-  maksResmi: { TWK: 150, TIU: 175, TKP: 225 }
-};
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E'];
 
@@ -202,8 +186,7 @@ const IC = {
   panah: svgI('<path d="M5 12h14M13 6l6 6-6 6"/>'),
   jalur: {
     TKA: svgI('<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11.5V16c0 1.5 3 3 6 3s6-1.5 6-3v-4.5M22 9v6"/>'),
-    SNBT: svgI('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.3"/>'),
-    CPNS: svgI('<path d="M3 21h18M2 10l10-6 10 6zM5 10v11M9.5 10v11M14.5 10v11M19 10v11"/>')
+    SNBT: svgI('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.3"/>')
   }
 };
 const jalurTop = k => `<div class="jalur-top"><div class="jalur-ico">${IC.jalur[k]}</div><div><h3>${esc(JALUR[k].nama)}</h3><div class="jd">${esc(JALUR[k].judul)}</div></div></div>`;
@@ -313,9 +296,10 @@ function renderHome() {
       ${jalurTop(k)}
       <p>${esc(j.desk)}</p>
       <div class="jstats">${stat('soal', n, 'Soal')}${stat('waktu', menitDari(k, n), 'Menit')}${stat('subtes', tersedia + '/' + info.length, 'Subtes')}</div>
-      <a class="btn btn-primary" href="#/jalur/${k}">Buka laman ${esc(j.nama)} ${IC.panah}</a>
+      <button class="btn btn-primary" type="button" data-action="subtes" data-j="${k}">Pilih subtes ${esc(j.nama)}</button>
     </article>`;
   }).join('');
+  $('#toSoon').hidden = !BANK.length || tryouts().length > 0;
 }
 
 function openSubtes(j) {
@@ -436,21 +420,12 @@ function tick() {
    PENILAIAN
    - SNBT : 0-1000, bobot kesulitan (simulasi mandiri), akhir = rata-rata subtes
    - TKA  : 0-100 per subtes, akhir = rata-rata subtes
-   - CPNS : TWK/TIU benar +5; TKP bobot 1-5 per opsi (skor_opsi); ada ambang batas
    ===================================================================== */
-const isTKP = q => q.jalur === 'CPNS' && q.skor_opsi && typeof q.skor_opsi === 'object';
-const bestTKP = q => Math.max(...Object.values(q.skor_opsi));
 const round1 = n => Math.round(n * 10) / 10;
 
-function poinSoal(q, a) {
-  if (!a) return 0;
-  if (isTKP(q)) return q.skor_opsi[a] || 0;
-  return a === q.kunci ? SKD.poinBenar : 0;
-}
 function statusSoal(q, a) {
   if (!a) return 'kosong';
-  const benar = isTKP(q) ? q.skor_opsi[a] === bestTKP(q) : a === q.kunci;
-  return benar ? 'benar' : 'salah';
+  return a === q.kunci ? 'benar' : 'salah';
 }
 
 function computeResult() {
@@ -459,14 +434,12 @@ function computeResult() {
   SUBTES[j].forEach(s => {
     const items = S.qs.filter(q => q.subtes === s.kode);
     if (!items.length) return;
-    let benar = 0, salah = 0, kosong = 0, poin = 0, maks = 0, bobotB = 0, bobotT = 0;
+    let benar = 0, salah = 0, kosong = 0, bobotB = 0, bobotT = 0;
     const rows = [];
     items.forEach(q => {
       const a = S.ans[q.id];
       const t = topik[q.topik] = topik[q.topik] || { benar: 0, total: 0 };
       t.total++;
-      maks += isTKP(q) ? bestTKP(q) : SKD.poinBenar;
-      poin += poinSoal(q, a);
       const st = statusSoal(q, a);
       if (st === 'benar') { benar++; t.benar++; } else if (st === 'salah') salah++; else kosong++;
       rows.push(irtButir(q, st === 'benar'));
@@ -474,30 +447,16 @@ function computeResult() {
     });
     const n = items.length;
     const row = { kode: s.kode, nama: s.nama, n, benar, salah, kosong };
-    if (IRT[j]) {
-      const c = IRT[j], irtPenuh = n >= IRT_MIN_SOAL;
-      row.metode = irtPenuh ? 'IRT' : 'proporsi';
-      row.skor = irtPenuh ? irtSkor(j, irtTheta(rows)) : Math.round(c.min + (c.max - c.min) * bobotB / bobotT);
-      row.maks = c.max; row.min = c.min;
-    }
-    else {
-      row.skor = poin; row.maks = maks;
-      if (SKD.ambang[s.kode]) {
-        row.ambang = Math.ceil(SKD.ambang[s.kode] * maks / SKD.maksResmi[s.kode]);
-        row.lulus = poin >= row.ambang;
-      }
-    }
+    const c = IRT[j], irtPenuh = n >= IRT_MIN_SOAL;
+    row.metode = irtPenuh ? 'IRT' : 'proporsi';
+    row.skor = irtPenuh ? irtSkor(j, irtTheta(rows)) : Math.round(c.min + (c.max - c.min) * bobotB / bobotT);
+    row.maks = c.max; row.min = c.min;
     B += benar; Sl += salah; K += kosong;
     subs.push(row);
   });
   const r = { jalur: j, subs, topik, benar: B, salah: Sl, kosong: K, used: 0, minTotal: 0 };
-  if (IRT[j]) { r.total = Math.round(subs.reduce((a, x) => a + x.skor, 0) / subs.length); r.maksTotal = IRT[j].max; r.minTotal = IRT[j].min; }
-  else {
-    r.total = subs.reduce((a, x) => a + x.skor, 0);
-    r.maksTotal = subs.reduce((a, x) => a + x.maks, 0);
-    r.lengkap = ['TWK', 'TIU', 'TKP'].every(k => subs.some(x => x.kode === k));
-    r.lulusSemua = r.lengkap && subs.every(x => x.lulus);
-  }
+  r.total = Math.round(subs.reduce((a, x) => a + x.skor, 0) / subs.length);
+  r.maksTotal = IRT[j].max; r.minTotal = IRT[j].min;
   return r;
 }
 
@@ -515,8 +474,7 @@ function finishExam() {
    ===================================================================== */
 function catatanPenilaian(j) {
   if (j === 'SNBT') return `<b>Simulasi skor IRT (200–1000).</b> Skor tiap subtes dihitung dari kemampuan (theta) yang diestimasi dari pola jawabanmu dan tingkat kesulitan tiap soal, jadi soal sulit yang benar bernilai lebih tinggi. Salah dan kosong sama-sama tidak mengurangi skor (tanpa nilai minus). Skor akhir adalah rata-rata subtes yang kamu kerjakan. Ini bukan skor resmi UTBK-SNBT, Subtes dengan kurang dari ${IRT_MIN_SOAL} soal memakai proporsi jawaban benar berbobot kesulitan pada skala yang sama (jawaban kosong = skor terendah); IRT penuh dipakai mulai ${IRT_MIN_SOAL} soal per subtes.`;
-  if (j === 'TKA') return `<b>Simulasi skor IRT (200–800, titik acuan 500).</b> Skor tiap subtes dihitung dari kemampuan (theta) yang diestimasi dari pola jawabanmu dan tingkat kesulitan tiap soal. Salah dan kosong sama-sama tidak mengurangi skor (tanpa nilai minus). Nilai akhir adalah rata-rata subtes yang dikerjakan. Ini bukan skor resmi, Subtes dengan kurang dari ${IRT_MIN_SOAL} soal memakai proporsi jawaban benar berbobot kesulitan pada skala yang sama (jawaban kosong = skor terendah); IRT penuh dipakai mulai ${IRT_MIN_SOAL} soal per subtes.`;
-  return `<b>Cara penilaian SKD.</b> Skor tetap per soal: TWK &amp; TIU benar +${SKD.poinBenar}, TKP 1–5 sesuai opsi yang dipilih. Salah atau kosong bernilai 0, tidak ada nilai minus. Skor maksimum SKD penuh adalah 550 (TWK ${SKD.maksResmi.TWK}, TIU ${SKD.maksResmi.TIU}, TKP ${SKD.maksResmi.TKP}); paket demo ini lebih pendek sehingga skor maksimumnya lebih kecil. Ambang batas simulasi diskalakan proporsional dari acuan SKD (TWK ${SKD.ambang.TWK}, TIU ${SKD.ambang.TIU}, TKP ${SKD.ambang.TKP}). Angka resmi bisa berbeda tiap seleksi. Pada ringkasan Benar/Salah, TKP dihitung benar jika memilih opsi bernilai 5.`;
+  return `<b>Simulasi skor IRT (200–800, titik acuan 500).</b> Skor tiap subtes dihitung dari kemampuan (theta) yang diestimasi dari pola jawabanmu dan tingkat kesulitan tiap soal. Salah dan kosong sama-sama tidak mengurangi skor (tanpa nilai minus). Nilai akhir adalah rata-rata subtes yang dikerjakan. Ini bukan skor resmi, Subtes dengan kurang dari ${IRT_MIN_SOAL} soal memakai proporsi jawaban benar berbobot kesulitan pada skala yang sama (jawaban kosong = skor terendah); IRT penuh dipakai mulai ${IRT_MIN_SOAL} soal per subtes.`;
 }
 
 function Result() {
@@ -524,28 +482,16 @@ function Result() {
   const paketNama = S.paket === 'ALL' ? 'Paket Lengkap' : S.paket.startsWith('TO::') ? S.paket.slice(4) : subNama(j, S.paket);
   const lo = r.minTotal || 0, pct = r.maksTotal > lo ? (r.total - lo) / (r.maksTotal - lo) * 100 : 0;
   const msg = pct >= 80 ? 'Mantap, pertahankan!' : pct >= 60 ? 'Cukup baik, tinggal sedikit lagi.' : 'Tetap semangat, pembahasan di bawah akan membantu.';
-  const dari = 'dari ' + (j === 'CPNS' ? r.maksTotal : IRT[j].max);
-
-  let banner = '';
-  if (j === 'CPNS') {
-    banner = !r.lengkap
-      ? `<div class="card status warn"><div><b>Status akhir belum bisa ditentukan</b>Kerjakan ketiga subtes (TWK, TIU, TKP) lewat Paket Lengkap untuk melihat status ambang batas keseluruhan.</div></div>`
-      : r.lulusSemua
-        ? `<div class="card status ok"><div><b>✓ Memenuhi ambang batas (simulasi)</b>Skor setiap subtes mencapai ambang batas. Total skor: ${r.total} dari ${r.maksTotal}.</div></div>`
-        : `<div class="card status bad"><div><b>Belum memenuhi ambang batas (simulasi)</b>Minimal satu subtes masih di bawah ambang batas. Cek rincian per subtes di bawah.</div></div>`;
-  }
+  const dari = 'dari ' + IRT[j].max;
 
   const subCards = r.subs.map(s => {
     const lo = s.min || 0, pctS = s.maks > lo ? (s.skor - lo) / (s.maks - lo) * 100 : 0;
-    const status = s.ambang !== undefined
-      ? `<span class="chip ${s.lulus ? 'ok' : 'bad'}">${s.lulus ? 'Lulus ambang batas' : 'Di bawah ambang batas'}</span>` : '';
-    const ambang = s.ambang !== undefined ? `<span>Ambang batas simulasi: ≥ ${s.ambang}</span>` : `<span>${s.kosong} kosong</span>`;
     return `
     <article class="card sub-score">
-      <div class="hd"><div class="nm">${esc(s.nama)}<div style="font-size:.74rem;color:var(--muted);font-weight:600">${esc(s.kode)}</div></div>${status}</div>
+      <div class="hd"><div class="nm">${esc(s.nama)}<div style="font-size:.74rem;color:var(--muted);font-weight:600">${esc(s.kode)}</div></div></div>
       <div class="sc">${nf(s.skor)} <small>/ ${nf(s.maks)}</small></div>
       <div class="bar"><i style="width:${pctS}%"></i></div>
-      <div class="ft"><span>${s.benar}/${s.n} benar</span>${ambang}</div>
+      <div class="ft"><span>${s.benar}/${s.n} benar</span><span>${s.kosong} kosong</span></div>
     </article>`;
   }).join('');
 
@@ -554,20 +500,13 @@ function Result() {
     <div class="bar"><i style="width:${v.total ? v.benar / v.total * 100 : 0}%"></i></div></div>`).join('');
 
   const review = S.qs.map((q, idx) => {
-    const a = S.ans[q.id], st = statusSoal(q, a), tkp = isTKP(q);
-    let chip;
-    if (j === 'CPNS') {
-      const p = poinSoal(q, a);
-      chip = `<span class="chip ${st === 'benar' ? 'ok' : st === 'salah' ? 'bad' : 'warn'}">${tkp ? 'Skor ' + p : (st === 'benar' ? 'Benar +' + p : st === 'salah' ? 'Salah 0' : 'Kosong 0')}</span>`;
-    } else {
-      chip = `<span class="chip ${st === 'benar' ? 'ok' : st === 'salah' ? 'bad' : 'warn'}">${st === 'benar' ? 'Benar' : st === 'salah' ? 'Salah' : 'Kosong'}</span>`;
-    }
+    const a = S.ans[q.id], st = statusSoal(q, a);
+    const chip = `<span class="chip ${st === 'benar' ? 'ok' : st === 'salah' ? 'bad' : 'warn'}">${st === 'benar' ? 'Benar' : st === 'salah' ? 'Salah' : 'Kosong'}</span>`;
     const opts = LETTERS.filter(l => q.opsi[l] !== undefined).map(l => {
       const cls = l === q.kunci ? 'correct' : (l === a ? 'wrong' : '');
       const parts = [];
       if (l === a) parts.push('Jawabanmu');
-      if (l === q.kunci) parts.push(tkp ? 'Terbaik' : 'Kunci');
-      if (tkp) parts.push('+' + (q.skor_opsi[l] ?? 0));
+      if (l === q.kunci) parts.push('Kunci');
       return `<div class="opt static ${cls}"><span class="k">${l}</span><span class="t">${esc(q.opsi[l])}</span>${parts.length ? `<span class="lbl">${parts.join(' · ')}</span>` : ''}</div>`;
     }).join('');
     return `
@@ -575,7 +514,7 @@ function Result() {
       <div class="q-top"><span class="chip">No. ${idx + 1}</span><span class="chip">${esc(q.subtes)}</span><span class="chip">${esc(q.topik)}</span>${chip}</div>
       <p class="q-text">${esc(q.soal)}</p>${gambarHtml(q)}
       <div class="opts">${opts}</div>
-      <p style="font-size:.84rem;color:var(--muted);margin-bottom:8px">Jawabanmu: <b>${a || '—'}</b> · ${tkp ? 'Opsi terbaik' : 'Kunci'}: <b>${q.kunci}</b></p>
+      <p style="font-size:.84rem;color:var(--muted);margin-bottom:8px">Jawabanmu: <b>${a || '—'}</b> · Kunci: <b>${q.kunci}</b></p>
       <div class="expl"><b>Pembahasan</b>${esc(q.pembahasan || 'Pembahasan belum tersedia.')}</div>
       <div class="rev-actions">
         <button class="btn btn-primary btn-sm" type="button" data-action="wb" data-id="${esc(q.id)}">✎ Jelaskan di Papan Tulis AI</button>
@@ -591,7 +530,6 @@ function Result() {
       <h2>Hasil Try Out ${esc(JALUR[j].nama)} · ${esc(paketNama)}</h2>
       <p>${msg}<br>Waktu pengerjaan: ${fmt(r.used)}</p>
     </section>
-    ${banner}
     <section class="stats">
       <div class="card stat ok"><b>${r.benar}</b><span>Benar</span></div>
       <div class="card stat bad"><b>${r.salah}</b><span>Salah</span></div>
@@ -1600,7 +1538,7 @@ const GAYA_SUARA = { // variasi emosi dibuat sangat tipis supaya karakter suara 
   sedih: { r: .94, p: .95 }, kesal: { r: 1.03, p: .98 }, marah: { r: 1.08, p: .95 },
   kaget: { r: 1.08, p: 1.1 }, bingung: { r: .98, p: 1.03 }, malu: { r: .96, p: 1.06, v: .9 }, ngantuk: { r: .88, p: .95, v: .8 }
 };
-const mascotEl = () => $('.mascot');
+const mascotEl = () => $('#portal .mascot') || $('#view-page .mascot');
 
 function pudar() { // emosi kembali netral setelah beberapa saat, kecuali sedang bicara/berpikir
   if (Suara.state === 'speaking' || Suara.state === 'thinking') { Mood.timer = setTimeout(pudar, 2500); return; }
@@ -2071,6 +2009,25 @@ document.addEventListener('keydown', e => {
 
 document.addEventListener('submit', e => { if (e.target.id !== 'miloType') return; e.preventDefault(); const i = $('#miloIn'), t = i.value.trim(); if (t && Milo.aktif && !Milo.sibuk) { i.value = ''; askMilo(t, 'ngobrol', t); } });
 window.addEventListener('beforeunload', e => { if (S.view === 'exam') { e.preventDefault(); e.returnValue = ''; } });
+
+/* ---------- Pengenalan Milo di beranda ---------- */
+(function () {
+  const box = $('#introMilo'); if (!box) return;
+  box.innerHTML = MASKOT_SVG;
+  const m = box.firstElementChild, teks = $('#introSay');
+  const adegan = [
+    ['senang', 'melambai', 'Halo! Aku Milo. Soal mana yang bikin kamu nyerah?'],
+    ['semangat', 'menunjuk', 'Perhatiin papan. Pindahin angka 5 dulu.'],
+    ['bangga', 'melompat', 'x = 6. Gitu doang, kok.']
+  ];
+  let i = 0;
+  const main = () => {
+    const [e, g, t] = adegan[i++ % adegan.length];
+    m.dataset.emosi = e; delete m.dataset.gerak; void box.offsetWidth; m.dataset.gerak = g; teks.textContent = t;
+  };
+  main();
+  if (!reduceMotion) setInterval(() => { if (S.view === 'home' && !document.hidden) main(); }, 3600);
+})();
 
 /* ---------- Mulai ---------- */
 $('#year').textContent = new Date().getFullYear();
