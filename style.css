@@ -806,3 +806,5 @@ a{color:inherit;text-decoration:none}
 /* ---------- Garis halaman tersambung mengikuti lengkung sudut ---------- */
 .nav .wrap::before,.nav .wrap::after{content:none}
 .nav .wrap{box-shadow:0 0 0 2px #FBF6EA,0 0 0 3px #CFC5AE,0 0 0 5px #FBF6EA,0 0 0 6px #CFC5AE,0 0 0 8px #FBF6EA,0 0 0 9px #CFC5AE,0 0 0 15px #8E3B3B,0 8px 14px 14px rgba(0,0,0,.18)}
+/* HP: tanpa garis lipatan di tengah */
+@media(max-width:860px){.nav .wrap{background:var(--bg)}}
