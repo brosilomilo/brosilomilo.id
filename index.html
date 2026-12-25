@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>brosilomilo.id — Try Out TKA, SNBT &amp; CPNS</title>
-  <meta name="description" content="Latihan dan simulasi try out mandiri untuk TKA, SNBT, dan CPNS. Lengkap dengan timer, skor, dan pembahasan Papan Tulis AI.">
+  <title>brosilomilo.id — Try Out TKA &amp; SNBT</title>
+  <meta name="description" content="Latihan dan simulasi try out mandiri untuk TKA dan SNBT. Lengkap dengan timer, skor, dan pembahasan Papan Tulis AI.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -59,7 +59,6 @@
           <div>
             <h1>Latihan soal tanpa ribet, <em>skor langsung keluar.</em></h1>
             <p>Simulasi try out dengan timer sungguhan, skor sistem IRT tanpa nilai minus, dan penjelasan langkah demi langkah di Papan Tulis AI.</p>
-            <div class="hero-cta2"><button class="btn btn-primary" type="button" data-action="scroll" data-t="jalur">Mulai try out gratis</button></div>
           </div>
           <div class="demo card" aria-hidden="true">
             <div class="demo-top"><span class="chip">TKA · Matematika</span><span class="chip warn">Timer berjalan</span></div>
@@ -74,11 +73,66 @@
         </div>
       </section>
 
+      <section class="section aksi-sec">
+        <div class="wrap">
+          <h2>Kamu mau ngapain?</h2>
+          <div class="grid grid-3 swipe">
+            <article class="card aksi">
+              <div class="aksi-ico" aria-hidden="true">✏️</div>
+              <h3>Latihan soal</h3>
+              <p>Pilih satu subtes, kerjakan, lalu lihat skor dan pembahasannya.</p>
+              <a class="btn btn-primary" href="#/latihan">Mulai latihan</a>
+            </article>
+            <article class="card aksi">
+              <div class="aksi-ico" aria-hidden="true">⏱️</div>
+              <h3>Try out <span class="chip warn" id="toSoon" hidden>Segera hadir</span></h3>
+              <p>Simulasi ujian satu paket penuh dengan timer.</p>
+              <a class="btn btn-ghost" href="#/tryout">Lihat paket try out</a>
+            </article>
+            <article class="card aksi">
+              <div class="aksi-ico" aria-hidden="true">💬</div>
+              <h3>Tanya Milo</h3>
+              <p>Bingung sama satu soal? Tanya lewat suara atau ketik.</p>
+              <a class="btn btn-ghost" href="#/milo">Ngobrol sama Milo</a>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="wrap">
+          <div class="card intro">
+            <div class="intro-stage" aria-hidden="true">
+              <div class="intro-say" id="introSay"></div>
+              <div class="intro-row">
+                <div class="intro-milo" id="introMilo"></div>
+                <svg class="intro-board" viewBox="0 0 200 130">
+                  <text x="20" y="34">2x + 5 = 17</text>
+                  <text class="l2" x="20" y="72">2x = 12</text>
+                  <text class="l3" x="20" y="110">x = 6</text>
+                  <path pathLength="1" d="M14 119 C40 126 70 116 96 121"/>
+                </svg>
+              </div>
+            </div>
+            <div>
+              <h2>Kenalan sama Milo</h2>
+              <p>Milo itu tutor AI di brosilomilo.id. Agak galak dan suka ngeledek, tapi jelasinnya sampai tuntas.</p>
+              <ul>
+                <li>Ngobrol pakai suara atau ketik pertanyaanmu</li>
+                <li>Dijelaskan sambil coret-coret di papan tulis</li>
+                <li>Bisa dipanggil dari pembahasan soal yang kamu kerjakan</li>
+              </ul>
+              <a class="btn btn-primary" href="#/milo">Ngobrol sama Milo</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section class="section">
         <div class="wrap">
           <h2>Belajarnya enak, hasilnya jelas</h2>
           <p class="sub">Tiga hal yang kamu dapat di setiap try out.</p>
-          <div class="grid grid-3">
+          <div class="grid grid-3 swipe">
             <div class="card feat"><h3>Pembahasan langkah demi langkah</h3><p>Tiap soal dijelaskan di Papan Tulis AI: rumus, coretan, sampai kesimpulan. Kamu paham caranya, bukan cuma kuncinya.</p></div>
             <div class="card feat"><h3>Skor sistem IRT</h3><p>TKA 200–800 dan SNBT 200–1000. Soal yang lebih sulit bernilai lebih tinggi, dan jawaban salah tidak mengurangi skor.</p></div>
             <div class="card feat"><h3>Timer dan navigasi nomor</h3><p>Rasa ujian sungguhan: hitung mundur, tanda ragu-ragu, dan lompat ke nomor mana pun kapan saja.</p></div>
@@ -93,7 +147,7 @@
           <div id="resumeBox"></div>
           <p class="loading" id="loadingMsg">Memuat bank soal…</p>
           <div class="card err-box" id="loadError" role="alert" hidden></div>
-          <div class="grid grid-3" id="jalurGrid"></div>
+          <div class="grid grid-3 swipe" id="jalurGrid"></div>
           <div id="riwayatBox"></div>
         </div>
       </section>
