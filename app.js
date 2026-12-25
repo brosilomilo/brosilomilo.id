@@ -1791,7 +1791,7 @@ function startTryout(j, nama) {
 
 const emptyBox = (judul, ket, extra = '') => `<div class="empty"><div><b>${esc(judul)}</b><span>${esc(ket)}</span>${extra}</div></div>`;
 const shell = inner => `<main class="page"><div class="wrap">${inner}</div></main>
-  <footer class="foot"><div class="wrap">© ${new Date().getFullYear()} brosilomilo.id · Versi demo front-end</div></footer>`;
+  <footer class="foot"><div class="wrap">© ${new Date().getFullYear()} brosilomilo.id · Versi demo front-end · <a href="#/panduan">Panduan</a></div></footer>`;
 const crumb = (...p) => `<div class="crumb"><a href="#/">Beranda</a>${p.map(x => ' / ' + x).join('')}</div>`;
 
 function toCard(t, baru) {
@@ -1850,7 +1850,7 @@ function pageHtml(a, b) {
     const row = s => s.n
       ? `<button class="subtes-row" type="button" data-action="startSubtes" data-j="${J}" data-s="${s.kode}"><span class="l"><span class="kd">${esc(s.kode)}</span><span class="nm">${esc(s.nama)}</span></span><span class="mt">${s.n} soal<br>${s.menit} menit</span></button>`
       : `<button class="subtes-row" type="button" disabled aria-disabled="true"><span class="l"><span class="kd">${esc(s.kode)}</span><span class="nm">${esc(s.nama)}</span></span><span class="chip">Masih kosong</span></button>`;
-    return shell(`${crumb('<a href="#/latihan">Latihan</a>', J)}<h1>Latihan ${esc(J)}</h1><p class="lead">Pilih subtes untuk mulai berlatih.</p>
+    return shell(`${crumb('<a href="#/latihan">Latihan</a>', J)}<h1>Latihan ${esc(J)}</h1><p class="lead">Pilih subtes untuk mulai berlatih. <a href="#/panduan/${J}" style="color:var(--accent);font-weight:700">Baca panduan ${esc(J)}</a></p>
       ${totalN ? `<button class="subtes-row all" type="button" data-action="startSubtes" data-j="${J}" data-s="ALL" style="margin-bottom:14px"><span class="l"><span class="kd">ALL</span><span class="nm">Paket Lengkap / Semua Subtes</span></span><span class="mt">${totalN} soal<br>${menitDari(J, totalN)} menit</span></button>` : ''}
       <div class="pick-grid">${info.map(row).join('')}</div>
       ${totalN ? '' : emptyBox('Masih kosong', `Soal latihan ${J} belum tersedia.`)}`);
