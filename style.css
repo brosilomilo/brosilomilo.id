@@ -808,3 +808,37 @@ a{color:inherit;text-decoration:none}
 .nav .wrap{box-shadow:0 0 0 2px #FBF6EA,0 0 0 3px #CFC5AE,0 0 0 5px #FBF6EA,0 0 0 6px #CFC5AE,0 0 0 8px #FBF6EA,0 0 0 9px #CFC5AE,0 0 0 15px #8E3B3B,0 8px 14px 14px rgba(0,0,0,.18)}
 /* HP: tanpa garis lipatan di tengah */
 @media(max-width:860px){.nav .wrap{background:var(--bg)}}
+
+/* ---------- Menu "Belajar": buku ditarik ke bawah, pilihan bergaya coretan ---------- */
+.nav .wrap,.nav .wrap.wide{height:auto;flex-wrap:wrap}
+.nav .logo,.nav .nav-r{min-height:60px;display:flex;align-items:center}
+.tarik{order:9;flex:0 0 100%;display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .55s cubic-bezier(.34,1.3,.5,1),visibility 0s .55s}
+.tarik-in{overflow:hidden;min-height:0}
+.ditarik .tarik{grid-template-rows:1fr;visibility:visible;transition:grid-template-rows .55s cubic-bezier(.34,1.3,.5,1)}
+.tarik-isi{max-height:calc(100vh - 190px);overflow-y:auto;padding:14px 4px 20px;border-top:2px dashed var(--border)}
+.tarik-sapa{display:flex;align-items:center;gap:10px}
+.tarik-milo{width:56px;height:66px}
+.tarik-sapa p{font:600 1.5rem 'Caveat',cursive;transform:rotate(-2deg)}
+.tarik-besar{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0 12px}
+.tarik-kecil{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.coret{display:flex;flex-direction:column;gap:2px;padding:12px 14px;background:var(--bg);border:2.5px solid var(--text);border-radius:255px 15px 225px 15px/15px 225px 15px 255px;box-shadow:3px 4px 0 var(--accent);opacity:0;transform:translateY(-14px) rotate(-3deg);transition:opacity .3s,transform .35s cubic-bezier(.34,1.6,.5,1)}
+.coret b{font:600 1.45rem/1.1 'Caveat',cursive}
+.coret span{font-size:.82rem;color:var(--muted)}
+.tarik-besar .coret{background:var(--accent-soft)}
+.tarik-kecil .coret{align-items:center;text-align:center;padding:12px 6px}
+.coret svg{width:40px;height:40px;fill:none;stroke:var(--accent);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.ditarik .coret{opacity:1;transform:rotate(-.8deg)}
+.ditarik .coret:nth-child(even){transform:rotate(1deg)}
+.ditarik .coret:nth-child(2){transition-delay:.07s}
+.ditarik .coret:nth-child(3){transition-delay:.12s}
+.ditarik .coret:nth-child(4){transition-delay:.17s}
+.ditarik .coret:nth-child(5){transition-delay:.22s}
+.ditarik .coret:hover{transform:rotate(0) translateY(-3px)}
+@media(max-width:860px){
+  .nav .logo,.nav .nav-r{min-height:52px}
+  .tarik{order:10}
+  .tarik-isi{padding-top:10px;margin-top:8px}
+  .tarik-besar{grid-template-columns:1fr}
+  .tarik-kecil{grid-template-columns:repeat(3,1fr);gap:10px}
+  .coret b{font-size:1.2rem}
+}
