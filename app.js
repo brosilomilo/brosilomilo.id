@@ -1900,6 +1900,7 @@ const nav = h => { if (location.hash === h) route(); else location.hash = h; };
 function render(scroll = true) {
   Object.keys(views).forEach(k => { views[k].hidden = k !== S.view; });
   siteNav.hidden = S.view === 'exam' || (S.view === 'page' && /^#\/milo(\/|$)/.test(location.hash)); // papan Milo layar penuh
+  pindahPita();
   if (S.view === 'exam') views.exam.innerHTML = Exam();
   else if (S.view === 'result') views.result.innerHTML = Result();
   syncThemeButtons();
@@ -1911,6 +1912,18 @@ function render(scroll = true) {
     if (ring) requestAnimationFrame(() => setTimeout(() => S.result && S.view === 'result' && ring.style.setProperty('--p', Math.max(0, Math.min(100, ((S.result.total - (S.result.minTotal || 0)) / (S.result.maksTotal - (S.result.minTotal || 0))) * 100))), 60));
   }
 }
+
+/* Pita pembatas buku meluncur ke menu halaman yang sedang dibuka; tanpa menu aktif, diam di tengah */
+function pindahPita() {
+  const pita = $('#pita'); if (!pita || siteNav.hidden) return;
+  const wrap = pita.parentElement, a = $('#mainMenu a[aria-current=page]'), w = wrap.getBoundingClientRect(), r = a && a.getBoundingClientRect();
+  const x = Math.round(r ? r.left - w.left + r.width / 2 - wrap.clientLeft : wrap.clientWidth / 2);
+  if (pita.style.left === x + 'px') return;
+  pita.style.left = x + 'px';
+  pita.classList.remove('goyang'); void pita.offsetWidth; pita.classList.add('goyang');
+}
+window.addEventListener('resize', pindahPita);
+if (document.fonts) document.fonts.ready.then(pindahPita);
 
 function pickAns(k) {
   const q = S.qs[S.i];
