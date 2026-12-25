@@ -1916,7 +1916,7 @@ function render(scroll = true) {
 /* Pita pembatas buku meluncur ke menu halaman yang sedang dibuka; tanpa menu aktif, diam di tengah */
 function pindahPita() {
   const pita = $('#pita'); if (!pita || siteNav.hidden) return;
-  const wrap = pita.parentElement, a = $('#mainMenu a[aria-current=page]'), w = wrap.getBoundingClientRect(), r = a && a.getBoundingClientRect();
+  const wrap = pita.parentElement, a = $('#mainMenu a[aria-expanded=true]') || $('#mainMenu a[aria-current=page]'), w = wrap.getBoundingClientRect(), r = a && a.getBoundingClientRect();
   const x = Math.round(r ? r.left - w.left + r.width / 2 - wrap.clientLeft : wrap.clientWidth / 2);
   if (pita.style.left === x + 'px') return;
   pita.style.left = x + 'px';
@@ -2040,6 +2040,26 @@ window.addEventListener('beforeunload', e => { if (S.view === 'exam') { e.preven
   };
   main();
   if (!reduceMotion) setInterval(() => { if (S.view === 'home' && !document.hidden) main(); }, 3600);
+})();
+
+/* ---------- Menu Belajar: buku ditarik ke bawah ---------- */
+(function () {
+  const btn = $('#mainMenu [data-action=belajar]'), box = $('#tarik');
+  if (!btn || !box) return;
+  $('#tarikMilo').innerHTML = MASKOT_SVG;
+  const atur = buka => {
+    if ((btn.getAttribute('aria-expanded') === 'true') === buka) return;
+    btn.setAttribute('aria-expanded', buka);
+    siteNav.classList.toggle('ditarik', buka);
+    if (buka) { const m = $('#tarikMilo').firstElementChild; m.dataset.emosi = 'senang'; m.dataset.gerak = 'melambai'; }
+    pindahPita();
+  };
+  document.addEventListener('click', e => {
+    if (e.target.closest('[data-action=belajar]')) { e.preventDefault(); atur(btn.getAttribute('aria-expanded') !== 'true'); }
+    else if (!box.contains(e.target) || e.target.closest('a')) atur(false);
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') atur(false); });
+  window.addEventListener('hashchange', () => atur(false));
 })();
 
 /* ---------- Mulai ---------- */
