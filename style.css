@@ -786,3 +786,20 @@ a{color:inherit;text-decoration:none}
 .hero-milo h2{font-size:1.2rem}
 .hero2 .hero-milo p{margin:0;font-size:.9rem}
 .intro .demo{margin:0 auto}
+/* ---------- Tumpukan halaman penuh sampai atas (kiri, kanan, bawah) + menu HP rata ---------- */
+.nav .wrap,.nav .wrap.wide{width:calc(100% - 30px)}
+.nav .wrap::before{left:-8px;right:-8px;top:0;bottom:-12px;height:auto;margin:0;
+  background:repeating-linear-gradient(to right,#FBF6EA 0 2px,#CFC5AE 2px 3px) left top/8px calc(100% - 16px) no-repeat,
+    repeating-linear-gradient(to left,#FBF6EA 0 2px,#CFC5AE 2px 3px) right top/8px calc(100% - 16px) no-repeat,
+    repeating-linear-gradient(to bottom,#FBF6EA 0 2px,#CFC5AE 2px 3px)}
+.nav .wrap::after{left:-13px;right:-13px}
+@media(max-width:860px){
+  .nav .wrap{width:calc(100% - 30px);padding:0 8px 10px}
+  .logo{padding-left:8px}
+  .menu>ul{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .menu li{display:flex}
+  .menu a,.m-premium a{width:100%;height:36px;margin:0;padding:0;justify-content:center;border:1px solid var(--border);border-radius:999px;font-size:clamp(.72rem,3.3vw,.85rem);background:var(--bg)}
+  .m-premium a{border-color:var(--accent)}
+  .menu a[aria-current=page]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+}
+@media(hover:none){.menu a:not([aria-current=page]):hover{background:var(--bg)}}
