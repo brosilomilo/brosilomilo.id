@@ -860,3 +860,8 @@ a{color:inherit;text-decoration:none}
   .tarik-kecil .coret{padding:8px 6px}
   .tarik-kecil .coret svg{width:32px;height:32px}
 }
+.mahkota{width:18px;height:18px;flex:0 0 auto;margin-right:5px;fill:none;stroke:currentColor;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:860px){.mahkota{width:14px;height:14px;margin-right:3px}}
+@media(max-width:860px){.menu>ul{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.35fr)}}
+@media(max-width:360px){.nav .menu a,.nav .menu .m-premium a{font-size:.95rem}.mahkota{width:12px;height:12px;margin-right:2px}}
+@media(max-width:340px){.menu>ul{gap:4px}.nav .menu a,.nav .menu .m-premium a{font-size:.88rem}}
