@@ -30,10 +30,26 @@
         <ul>
           <li><a href="#/latihan" data-nav="latihan">Latihan</a></li>
           <li><a href="#/tryout" data-nav="tryout">Try Out</a></li>
-          <li><a href="#/milo" data-nav="milo">Tanya Milo</a></li>
+          <li><a href="#/milo" data-nav="belajar" data-action="belajar" role="button" aria-expanded="false" aria-controls="tarik">Belajar ▾</a></li>
           <li class="m-premium"><a href="#/premium" data-nav="premium">Premium</a></li>
         </ul>
       </nav>
+      <div class="tarik" id="tarik">
+        <div class="tarik-in"><div class="tarik-isi">
+          <div class="tarik-sapa"><div class="tarik-milo" id="tarikMilo"></div><p>Mau mulai dari mana?</p></div>
+          <div class="tarik-besar">
+            <a class="coret" href="#/milo"><b>Tanya Milo</b><span>Tanya apa aja pakai suara atau ketik.</span></a>
+            <a class="coret" href="#/latihan"><b>Dijelasin di papan</b><span>Kerjakan soal, lalu minta Milo jelasin.</span></a>
+          </div>
+          <div class="tarik-kecil">
+            <a class="coret" href="#/latihan/TKA"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 39l3-11L32 8c4-2 9 3 7 7L20 35l-10 4M29 12l8 8M13 29l7 7M9 44c9-2 19 1 30-1"/></svg><b>Latihan TKA</b></a>
+            <a class="coret" href="#/latihan/SNBT"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 12C18 7 10 8 6 10v29c6-3 13-2 18 2 5-4 12-5 18-2V10c-5-2-12-3-18 2v28M11 17l8 1M11 24l8 1M29 18l8-1M29 25l8-1"/></svg><b>Latihan SNBT</b></a>
+            <a class="coret" href="#/tryout"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 11c10-1 17 7 16 17s-8 15-17 14S8 34 9 25s7-13 15-14M24 17v10l7 4M20 4l9 1M24 5v6M38 11l4 4"/></svg><b>Try Out</b></a>
+            <a class="coret" href="#/panduan"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 12l11-4 12 5 11-4v27l-11 4-12-5-11 4V13M18 9v26M30 13v27"/></svg><b>Panduan</b></a>
+            <a class="coret" href="#/premium"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 17l9 9 8-16 8 16 10-9-4 22c-9-2-19-2-27 0L7 17M13 43c8-2 15-1 22 0"/></svg><b>Premium</b></a>
+          </div>
+        </div></div>
+      </div>
       <i class="pita" id="pita" aria-hidden="true"></i>
       <div class="nav-r">
         <button class="theme-btn" type="button" data-action="theme" aria-label="Ganti mode tampilan"></button>
