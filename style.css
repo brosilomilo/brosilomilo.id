@@ -865,3 +865,10 @@ a{color:inherit;text-decoration:none}
 @media(max-width:860px){.menu>ul{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.35fr)}}
 @media(max-width:360px){.nav .menu a,.nav .menu .m-premium a{font-size:.95rem}.mahkota{width:12px;height:12px;margin-right:2px}}
 @media(max-width:340px){.menu>ul{gap:4px}.nav .menu a,.nav .menu .m-premium a{font-size:.88rem}}
+
+/* ---------- Buku naik saat digulir, pita tetap mengintip ---------- */
+.nav{transition:transform .45s cubic-bezier(.34,1.2,.5,1)}
+.nav.tutup{transform:translateY(calc(-1 * var(--tutup,90px)));pointer-events:none}
+button.pita{display:block;width:32px;margin-left:-16px;padding:0;border:0;cursor:pointer;pointer-events:auto;transition:left .6s cubic-bezier(.34,1.35,.5,1),height .3s}
+.nav.tutup .pita{height:64px}
+button.pita:focus-visible{filter:brightness(1.3);outline:none}
