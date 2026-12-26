@@ -14,8 +14,8 @@
     el.innerHTML = MASKOT_SVG;
     const s = el.firstElementChild;
     s.dataset.emosi = gaya === 'friendly' ? 'senang' : 'marah';
-    if (kepalaSaja) s.setAttribute('viewBox', '18 -6 84 96');
-    if (gaya === 'friendly') s.insertAdjacentHTML('beforeend', `<ellipse class="halo" cx="60" cy="${kepalaSaja ? 6 : 8}" rx="24" ry="7"/>`);
+    if (kepalaSaja) s.setAttribute('viewBox', '4 -10 112 118');
+    if (gaya === 'friendly' && kepalaSaja) s.insertAdjacentHTML('beforeend', `<ellipse class="halo" cx="60" cy="${kepalaSaja ? 6 : 8}" rx="24" ry="7"/>`);
   }
   // Jawaban Milo: baris "1." atau "-" jadi daftar, **kata** jadi tebal. Semua teks di-escape dulu.
   function rapikan(t) {
