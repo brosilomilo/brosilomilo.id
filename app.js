@@ -1862,6 +1862,7 @@ function pageHtml(a, b) {
   }
   if (a === 'daftar' || a === 'masuk') return akunHtml();
   if (a === 'chat') return chatHtml();
+  if (a === 'profil') return profilHtml();
   if (a === 'milo') return BANK.length ? miloHtml() : shell(emptyBox('Bank soal belum termuat', 'Milo butuh bank soal untuk tahu soal yang kamu kerjakan. Tunggu sebentar atau muat ulang.', '<br><button class="btn btn-primary btn-sm" type="button" data-action="reload" style="margin-top:14px">Muat ulang</button>'));
   if (a === 'premium') return shell(`${crumb('Premium')}<h1>Premium</h1><p class="lead">Mulai gratis, bayar hanya kalau kamu butuh. Punya kode promo? Masukkan di bawah.</p><div class="harga-mount"></div>`);
   if (a === 'daftar') return shell(`${crumb('Daftar')}<div class="card form-card"><h1>Daftar</h1><p class="lead" style="margin-bottom:18px">Buat akun untuk menyimpan riwayat skor di semua perangkat.</p>
@@ -1894,6 +1895,7 @@ function route() {
   render();
   if (a === 'daftar' || a === 'masuk') akunMulai();
   if (a === 'chat') chatMulai();
+  if (a === 'profil') profilMulai();
   if (a === 'milo' && BANK.length) miloMulai(b);
 }
 const nav = h => { if (location.hash === h) route(); else location.hash = h; };
