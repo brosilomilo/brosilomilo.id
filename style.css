@@ -1111,3 +1111,16 @@ button.pita:focus-visible{filter:brightness(1.3);outline:none}
 .akun .g{color:#4285F4;margin-right:6px}
 .akun-pesan{font-size:.85rem;color:var(--accent);min-height:1.2em;text-align:center}
 @media(max-width:380px){.nav .logo{font-size:1rem;padding-left:2px}.nav .nav-r{gap:6px;margin-left:auto}.tombol-akun{padding:0 9px;font-size:1.05rem}}
+
+/* ---------- Foto akun, jendela akun, halaman profil ---------- */
+.tombol-akun.berfoto{width:40px;height:40px;padding:2px;justify-content:center;border-radius:50%}
+.ava{width:44px;height:44px;flex:none;border-radius:50%;object-fit:cover;display:grid;place-items:center;background:var(--accent);color:var(--on-accent);font:700 1.1rem 'Plus Jakarta Sans',sans-serif}
+.tombol-akun .ava{width:100%;height:100%;font-size:.95rem}
+.pf-pop{position:fixed;z-index:60;width:min(300px,calc(100vw - 24px));max-height:calc(100vh - 100px);overflow:auto;display:flex;flex-direction:column;gap:12px;padding:16px}
+.pf-kepala{display:flex;align-items:center;gap:10px}
+.pf-kepala div{min-width:0;display:grid}
+.pf-kepala small{color:var(--muted);overflow-wrap:anywhere}
+.pf-blok{display:grid;gap:8px;padding-top:12px;border-top:1px solid var(--border)}
+.pf-baris{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:.9rem}
+.pf-kecil{font-size:.8rem;color:var(--muted)}
+.pf-hal{max-width:560px;display:grid;gap:18px}
