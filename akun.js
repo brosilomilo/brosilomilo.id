@@ -47,7 +47,7 @@
     sibuk = false;
   }
   const beres = () => { gambar(); label(); };
-  function label() { const a = $('#tombolAkun'); if (a) a.textContent = masuk() ? 'Akun' : 'Masuk'; }
+  function label() { if (window.akunTombol) akunTombol(); }
 
   window.akunMulai = () => {
     gambar();
