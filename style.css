@@ -994,3 +994,15 @@ button.pita:focus-visible{filter:brightness(1.3);outline:none}
 .dp-kata{flex:1;background:var(--bg);color:var(--text);border:2px solid var(--text);border-radius:14px 14px 14px 3px;padding:6px 10px;font-weight:700;font-size:.85rem;min-height:38px;margin-bottom:8px}
 @media(max-width:760px){.tarik-besar{grid-template-columns:1fr}}
 @media(max-width:320px){.nav .menu a,.nav .menu .m-premium a{font-size:.8rem}.mahkota{width:10px;height:10px}}
+/* ---------- Menu Belajar layar lebar: kiri sapaan + Chat Milo + 4 tombol, kanan papan mini ---------- */
+@media(min-width:761px){
+  .tarik-isi{display:grid;grid-template-columns:1fr 1.25fr;grid-template-rows:auto auto 1fr;gap:10px 14px;padding-bottom:12px}
+  .tarik-besar{display:contents}
+  .tarik-sapa{grid-column:1;grid-row:1}
+  .tarik-besar>.coret:first-child{grid-column:1;grid-row:2}
+  .tarik-kecil{grid-column:1;grid-row:3;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:10px}
+  .tarik-kecil .coret{justify-content:center;padding:6px}
+  .tarik-kecil .coret svg{width:30px;height:30px}
+  .kartu-papan{grid-column:2;grid-row:1/4;align-self:start}
+  .coret .demo-papan .dp-svg{max-height:max(130px,min(250px,calc(100vh - 360px)))}
+}
