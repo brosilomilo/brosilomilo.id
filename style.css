@@ -1023,3 +1023,13 @@ button.pita:focus-visible{filter:brightness(1.3);outline:none}
 .chat-milo .mascot .m-arm-r{transform:rotate(-22deg);transform-origin:86px 96px}
 .chat-milo .mascot .m-head{transform:rotate(-8deg);transform-origin:60px 86px}
 @keyframes melayang{50%{transform:translateY(-7px)}}
+
+/* ---------- Chat: Milo Jelasin + pilihan sikap ---------- */
+.chat-atas{flex-wrap:wrap;gap:10px 14px}
+.chat-opsi{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chat-jelasin,.chat-sikap button{font:700 .85rem 'Plus Jakarta Sans',sans-serif;min-height:38px;display:inline-flex;align-items:center;gap:6px;padding:0 14px;border-radius:999px;cursor:pointer}
+.chat-jelasin{background:var(--accent-soft);color:var(--accent);border:2px solid var(--accent)}
+.chat-sikap{display:flex;gap:2px;padding:3px;border:1px solid var(--border);border-radius:999px}
+.chat-sikap button{background:none;border:0;color:var(--muted);min-height:32px}
+.chat-sikap button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+@media(max-width:760px){.chat-atas{padding:10px 14px}.chat-opsi{width:100%;justify-content:space-between}.chat-jelasin,.chat-sikap button{font-size:.78rem;padding:0 10px}}
