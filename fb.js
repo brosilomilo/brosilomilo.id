@@ -68,6 +68,9 @@
   // Suara ekspresif dari server (Gemini TTS). Gagal = pemanggil memakai suara bawaan peramban.
   FB.tts = (teks, emosi) => viaServer('ttsAI', { mode: 'tts', teks, emosi });
 
+  /* ---------- Status Premium (premium/{uid}: { paket, sampai }) ---------- */
+  FB.premium = () => FB.ready().then(u => db.collection('premium').doc(u.uid).get()).then(d => d.exists ? d.data() : null);
+
   /* ---------- Riwayat skor ---------- */
   const rcol = u => db.collection('users').doc(u.uid).collection('riwayat');
   FB.riwayatAdd = item => FB.ready().then(u => rcol(u).add(Object.assign({}, item, { skor: Number(item.total) || 0 })));
