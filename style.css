@@ -1050,3 +1050,8 @@ button.pita:focus-visible{filter:brightness(1.3);outline:none}
 .chat-milo,.chat-milo *,.ikon-milo *{animation:none!important}
 .chat-milo .mascot .m-head{transform:none}
 .ikon-milo{width:34px;height:36px}
+/* Pilihan sikap: cukup garis tepi, tanpa blok warna */
+.chat-sikap button{border:2px solid transparent}
+.chat-sikap button:hover{border-color:var(--border)}
+.chat-sikap button[aria-pressed=true]{background:none;border-color:var(--accent);color:var(--accent)}
+.chat-sikap button[aria-pressed=true] .ikon-milo{background:none}
