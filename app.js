@@ -1860,6 +1860,7 @@ function pageHtml(a, b) {
     return shell(`${crumb('Panduan')}<h1>Panduan</h1><p class="lead">Pilih jalur untuk membaca panduannya.</p>
       <div class="grid grid-3">${['TKA', 'SNBT'].map(k => `<a class="card jalur-card" href="#/panduan/${k}">${jalurTop(k)}<p>${esc(JALUR[k].desk)}</p><span class="btn btn-primary">Buka panduan ${IC.panah}</span></a>`).join('')}</div>`);
   }
+  if (a === 'chat') return chatHtml();
   if (a === 'milo') return BANK.length ? miloHtml() : shell(emptyBox('Bank soal belum termuat', 'Milo butuh bank soal untuk tahu soal yang kamu kerjakan. Tunggu sebentar atau muat ulang.', '<br><button class="btn btn-primary btn-sm" type="button" data-action="reload" style="margin-top:14px">Muat ulang</button>'));
   if (a === 'premium') return shell(`${crumb('Premium')}<h1>Premium</h1><p class="lead">Mulai gratis, bayar hanya kalau kamu butuh. Punya kode promo? Masukkan di bawah.</p><div class="harga-mount"></div>`);
   if (a === 'daftar') return shell(`${crumb('Daftar')}<div class="card form-card"><h1>Daftar</h1><p class="lead" style="margin-bottom:18px">Buat akun untuk menyimpan riwayat skor di semua perangkat.</p>
@@ -1890,6 +1891,7 @@ function route() {
   views.page.innerHTML = pageHtml(a, b);
   renderHarga();
   render();
+  if (a === 'chat') chatMulai();
   if (a === 'milo' && BANK.length) miloMulai(b);
 }
 const nav = h => { if (location.hash === h) route(); else location.hash = h; };
@@ -1899,7 +1901,7 @@ const nav = h => { if (location.hash === h) route(); else location.hash = h; };
    ===================================================================== */
 function render(scroll = true) {
   Object.keys(views).forEach(k => { views[k].hidden = k !== S.view; });
-  siteNav.hidden = S.view === 'exam' || (S.view === 'page' && /^#\/milo(\/|$)/.test(location.hash)); // papan Milo layar penuh
+  siteNav.hidden = S.view === 'exam' || (S.view === 'page' && /^#\/(milo|chat)(\/|$)/.test(location.hash)); // papan Milo & chat layar penuh
   document.body.dataset.hal = location.hash.split('/')[1] || 'beranda';
   pindahPita();
   if (S.view === 'exam') views.exam.innerHTML = Exam();
