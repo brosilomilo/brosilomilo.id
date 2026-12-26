@@ -1045,3 +1045,8 @@ button.pita:focus-visible{filter:brightness(1.3);outline:none}
 .gelembung.milo li{margin-top:5px}
 .gelembung.milo li::marker{color:var(--accent);font-weight:800}
 .ikon-milo{width:30px;height:32px}.ikon-milo svg{overflow:hidden}
+
+/* Milo di halaman chat diam: tanpa goyang dan melayang */
+.chat-milo,.chat-milo *,.ikon-milo *{animation:none!important}
+.chat-milo .mascot .m-head{transform:none}
+.ikon-milo{width:34px;height:36px}
