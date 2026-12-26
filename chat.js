@@ -9,6 +9,29 @@
   let sikap = 'motivasi';
   try { if (localStorage.getItem('bsm-sikap') === 'friendly') sikap = 'friendly'; } catch (e) {}
   function tampilSikap() { document.querySelectorAll('[data-sikap]').forEach(b => b.setAttribute('aria-pressed', b.dataset.sikap === sikap)); }
+  // Wajah Milo sesuai sikap: marah untuk motivasi, berhalo untuk friendly
+  function wajah(el, gaya, kepalaSaja) {
+    el.innerHTML = MASKOT_SVG;
+    const s = el.firstElementChild;
+    s.dataset.emosi = gaya === 'friendly' ? 'senang' : 'marah';
+    if (kepalaSaja) s.setAttribute('viewBox', '18 -6 84 96');
+    if (gaya === 'friendly') s.insertAdjacentHTML('beforeend', `<ellipse class="halo" cx="60" cy="${kepalaSaja ? 6 : 8}" rx="24" ry="7"/>`);
+  }
+  // Jawaban Milo: baris "1." atau "-" jadi daftar, **kata** jadi tebal. Semua teks di-escape dulu.
+  function rapikan(t) {
+    let html = '', daftarBuka = '';
+    const tutup = () => { if (daftarBuka) html += `</${daftarBuka}>`; daftarBuka = ''; };
+    for (const baris of String(t).split('\n')) {
+      const m = baris.match(/^\s*(?:(\d+)[.)]|[-*•])\s+(.*)$/);
+      const isi = esc(m ? m[2] : baris.replace(/^#+\s*/, '').trim()).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+      if (m) {
+        const tag = m[1] ? 'ol' : 'ul';
+        if (daftarBuka !== tag) { tutup(); html += m[1] ? `<ol start="${Number(m[1])}">` : '<ul>'; daftarBuka = tag; }
+        html += `<li>${isi}</li>`;
+      } else if (isi) { tutup(); html += `<p>${isi}</p>`; }
+    }
+    tutup(); return html;
+  }
   const MAKS = 3 * 1024 * 1024;   // batas unggah server Vercel ±4,5 MB setelah base64
   const bacaUrl = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error('File gagal dibaca.')); r.readAsDataURL(f); });
   // Foto dikecilkan dulu (maks sisi 1600px) supaya ringan dikirim
@@ -49,8 +72,8 @@
         <div class="chat-opsi">
           <a class="chat-jelasin" href="#/milo">✎ Milo Jelasin</a>
           <div class="chat-sikap" role="group" aria-label="Sikap Milo">
-            <button type="button" data-sikap="friendly">😊 Friendly</button>
-            <button type="button" data-sikap="motivasi">🔥 Motivasi</button>
+            <button type="button" data-sikap="friendly"><span class="ikon-milo" data-wajah="friendly"></span>Friendly</button>
+            <button type="button" data-sikap="motivasi"><span class="ikon-milo" data-wajah="motivasi"></span>Motivasi</button>
           </div>
         </div>
       </header>
@@ -69,10 +92,10 @@
   function gambar() {
     const isi = $('#chatIsi'); if (!isi) return;
     const c = daftar.find(x => x.id === aktif);
-    isi.innerHTML = c ? c.pesan.map(p => `<div class="gelembung ${p.u ? 'saya' : 'milo'}">${esc(p.t)}</div>`).join('') + (sibuk ? '<div class="gelembung milo">Milo lagi ngetik…</div>' : '')
-      : `<div class="chat-sapa"><div class="chat-milo">${MASKOT_SVG}</div><h1>${SAPA[sikap][0]}</h1><p>${SAPA[sikap][1]}</p>
+    isi.innerHTML = c ? c.pesan.map(p => `<div class="gelembung ${p.u ? 'saya' : 'milo'}">${p.u ? esc(p.t) : rapikan(p.t)}</div>`).join('') + (sibuk ? '<div class="gelembung milo">Milo lagi ngetik…</div>' : '')
+      : `<div class="chat-sapa"><div class="chat-milo"></div><h1>${SAPA[sikap][0]}</h1><p>${SAPA[sikap][1]}</p>
          <div class="chat-saran">${SARAN.map(s => `<button type="button" class="btn btn-ghost btn-sm">${s}</button>`).join('')}</div></div>`;
-    const m = $('.chat-milo .mascot'); if (m) m.dataset.emosi = 'senang';
+    const besar = $('.chat-milo'); if (besar) wajah(besar, sikap);
     isi.scrollTop = c ? isi.scrollHeight : 0;
     const q = ($('#chatCari').value || '').toLowerCase();
     $('#chatRiwayat').innerHTML = daftar.filter(x => x.judul.toLowerCase().includes(q)).map(x =>
@@ -98,6 +121,7 @@
 
   window.chatMulai = () => {
     muat(); berkas = null; gambar(); tampilSikap();
+    document.querySelectorAll('.ikon-milo').forEach(el => wajah(el, el.dataset.wajah, true));
     $('#chatFile').addEventListener('change', async e => {
       const f = e.target.files[0]; e.target.value = ''; if (!f) return;
       try { berkas = await siapkan(f); tampilLampiran(); } catch (er) { berkas = null; tampilLampiran(); toast(er.message); }
