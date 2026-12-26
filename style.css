@@ -974,3 +974,23 @@ button.pita:focus-visible{filter:brightness(1.3);outline:none}
 @keyframes muncul{from{opacity:0}}
 @keyframes gores{from{stroke-dashoffset:1;opacity:0}5%{opacity:1}to{stroke-dashoffset:0}}
 @media(max-width:760px){.coret.kartu-papan{flex-direction:column;align-items:stretch}.coret .siku{width:100%;max-width:320px;align-self:center}}
+
+/* ---------- Papan mini di menu Belajar ---------- */
+.tarik-besar{grid-template-columns:1fr 1.5fr;align-items:start}
+.coret.kartu-papan{flex-direction:column;align-items:stretch;gap:8px}
+.coret .papan-teks div{font-size:.82rem;color:var(--muted)}
+.demo-papan{background:var(--board-bg) radial-gradient(var(--board-line) 1px,transparent 1.5px) 0 0/14px 14px;border:2px solid var(--text);border-radius:14px;padding:6px 8px}
+.coret .demo-papan .dp-svg{display:block;width:100%;height:auto;max-height:230px;stroke:none;fill:none}
+.dp-svg text{font:600 21px 'Caveat',cursive;fill:var(--board-hand)}
+.dp-svg text.judul{font-size:23px;text-decoration:underline}
+.dp-svg text.merah{fill:var(--accent);font-size:25px}
+.dp-svg path{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.dp-svg path.tinta{stroke:var(--board-hand)}
+.dp-svg path.merah{stroke:var(--accent)}
+.dp-svg .pena{fill:var(--accent)}
+.dp-bawah{display:flex;align-items:flex-end;gap:8px}
+.dp-milo{width:58px;height:68px;flex:0 0 auto}
+.coret .dp-milo svg{width:100%;height:100%;stroke:none;fill:initial}
+.dp-kata{flex:1;background:var(--bg);color:var(--text);border:2px solid var(--text);border-radius:14px 14px 14px 3px;padding:6px 10px;font-weight:700;font-size:.85rem;min-height:38px;margin-bottom:8px}
+@media(max-width:760px){.tarik-besar{grid-template-columns:1fr}}
+@media(max-width:320px){.nav .menu a,.nav .menu .m-premium a{font-size:.8rem}.mahkota{width:10px;height:10px}}
