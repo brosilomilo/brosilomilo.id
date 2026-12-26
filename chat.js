@@ -4,6 +4,11 @@
   const KUNCI = 'bsm-chat';
   const SARAN = ['Analisis hasil latihanku', 'Tips Penalaran Matematika', 'Strategi belajar efektif', 'Bantu aku di Literasi Inggris', 'Jelasin persamaan linear'];
   let daftar = [], aktif = null, sibuk = false, berkas = null;
+  // Sikap Milo: 'motivasi' (galak, default) atau 'friendly' (baik dan sopan)
+  const SAPA = { motivasi: ['Udah belajar belum hari ini?', 'Jangan cuma dibuka doang. Tanya sekarang.'], friendly: ['Halo, mau belajar apa hari ini?', 'Santai saja, tanyakan apa pun. Aku bantu pelan-pelan.'] };
+  let sikap = 'motivasi';
+  try { if (localStorage.getItem('bsm-sikap') === 'friendly') sikap = 'friendly'; } catch (e) {}
+  function tampilSikap() { document.querySelectorAll('[data-sikap]').forEach(b => b.setAttribute('aria-pressed', b.dataset.sikap === sikap)); }
   const MAKS = 3 * 1024 * 1024;   // batas unggah server Vercel ±4,5 MB setelah base64
   const bacaUrl = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error('File gagal dibaca.')); r.readAsDataURL(f); });
   // Foto dikecilkan dulu (maks sisi 1600px) supaya ringan dikirim
@@ -41,6 +46,13 @@
       <header class="chat-atas">
         <a href="#/" aria-label="Kembali">←</a><b>Milo Chat</b>
         <button class="btn btn-ghost btn-sm chat-buka" type="button" id="chatBuka">Riwayat</button>
+        <div class="chat-opsi">
+          <a class="chat-jelasin" href="#/milo">✎ Milo Jelasin</a>
+          <div class="chat-sikap" role="group" aria-label="Sikap Milo">
+            <button type="button" data-sikap="friendly">😊 Friendly</button>
+            <button type="button" data-sikap="motivasi">🔥 Motivasi</button>
+          </div>
+        </div>
       </header>
       <div class="chat-isi" id="chatIsi" aria-live="polite"></div>
       <div class="chat-lampiran" id="chatLampiran" hidden></div>
@@ -58,7 +70,7 @@
     const isi = $('#chatIsi'); if (!isi) return;
     const c = daftar.find(x => x.id === aktif);
     isi.innerHTML = c ? c.pesan.map(p => `<div class="gelembung ${p.u ? 'saya' : 'milo'}">${esc(p.t)}</div>`).join('') + (sibuk ? '<div class="gelembung milo">Milo lagi ngetik…</div>' : '')
-      : `<div class="chat-sapa"><div class="chat-milo">${MASKOT_SVG}</div><h1>Udah belajar belum hari ini?</h1><p>Jangan cuma dibuka doang. Tanya sekarang.</p>
+      : `<div class="chat-sapa"><div class="chat-milo">${MASKOT_SVG}</div><h1>${SAPA[sikap][0]}</h1><p>${SAPA[sikap][1]}</p>
          <div class="chat-saran">${SARAN.map(s => `<button type="button" class="btn btn-ghost btn-sm">${s}</button>`).join('')}</div></div>`;
     const m = $('.chat-milo .mascot'); if (m) m.dataset.emosi = 'senang';
     isi.scrollTop = c ? isi.scrollHeight : 0;
@@ -78,14 +90,14 @@
     let jawab;
     try {
       if (!FB_ON()) throw new Error('Chat aktif setelah Firebase dan server AI tersambung.');
-      const r = await BSM_FB.tanyaAI(teks, {}, { mode: 'chat', riwayat, profil: profilBelajar(), berkas: file ? { mime: file.mime, data: file.data } : undefined });
+      const r = await BSM_FB.tanyaAI(teks, {}, { mode: 'chat', sikap, riwayat, profil: profilBelajar(), berkas: file ? { mime: file.mime, data: file.data } : undefined });
       jawab = r.teks || r.speech || 'Aku belum punya jawabannya.';
     } catch (e) { jawab = (e && e.message) || 'Gagal menjawab. Coba lagi.'; }
     c.pesan.push({ u: false, t: jawab }); sibuk = false; simpan(); gambar();
   }
 
   window.chatMulai = () => {
-    muat(); berkas = null; gambar();
+    muat(); berkas = null; gambar(); tampilSikap();
     $('#chatFile').addEventListener('change', async e => {
       const f = e.target.files[0]; e.target.value = ''; if (!f) return;
       try { berkas = await siapkan(f); tampilLampiran(); } catch (er) { berkas = null; tampilLampiran(); toast(er.message); }
@@ -95,6 +107,11 @@
     $('#chatCari').addEventListener('input', gambar);
     akar.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.sikap) {
+        sikap = b.dataset.sikap;
+        try { localStorage.setItem('bsm-sikap', sikap); } catch (er) {}
+        tampilSikap(); return gambar();
+      }
       if (b.id === 'chatKlip') return void $('#chatFile').click();
       if (b.id === 'lepasFile') { berkas = null; return tampilLampiran(); }
       if (b.id === 'chatBuka') return void $('#chatSamping').classList.toggle('buka');
