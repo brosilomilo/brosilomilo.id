@@ -1033,3 +1033,15 @@ button.pita:focus-visible{filter:brightness(1.3);outline:none}
 .chat-sikap button{background:none;border:0;color:var(--muted);min-height:32px}
 .chat-sikap button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
 @media(max-width:760px){.chat-atas{padding:10px 14px}.chat-opsi{width:100%;justify-content:space-between}.chat-jelasin,.chat-sikap button{font-size:.78rem;padding:0 10px}}
+
+/* ---------- Ikon wajah Milo per sikap + jawaban terstruktur ---------- */
+.ikon-milo{width:26px;height:30px;display:inline-block;flex:0 0 auto}
+.ikon-milo svg{width:100%;height:100%;overflow:visible}
+.mascot .halo{fill:none;stroke:#F5B800;stroke-width:5}
+.chat-sikap button[aria-pressed=true] .ikon-milo{background:var(--bg);border-radius:50%}
+.gelembung.milo{white-space:normal}
+.gelembung.milo p+p,.gelembung.milo p+ol,.gelembung.milo p+ul,.gelembung.milo ol+p,.gelembung.milo ul+p{margin-top:9px}
+.gelembung.milo ol,.gelembung.milo ul{padding-left:20px}
+.gelembung.milo li{margin-top:5px}
+.gelembung.milo li::marker{color:var(--accent);font-weight:800}
+.ikon-milo{width:30px;height:32px}.ikon-milo svg{overflow:hidden}
