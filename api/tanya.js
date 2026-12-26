@@ -463,7 +463,9 @@ module.exports = async (req, res) => {
     const profil = data.profil ? potong(JSON.stringify(data.profil), 1500) : "";
     try {
       const { r } = await panggilGemini(MODEL, {
-        systemInstruction: { parts: [{ text: "Kamu Milo, tutor belajar TKA dan SNBT di brosilomilo.id. Gaya santai, agak galak dan jenaka, tetapi tidak merendahkan. Jawab dalam bahasa Indonesia, teks biasa tanpa markdown, ringkas tetapi tuntas. Jangan mengarang data nilai siswa; kalau catatan belajar kosong, katakan belum ada datanya." }] },
+        systemInstruction: { parts: [{ text: "Kamu Milo, tutor belajar TKA dan SNBT di brosilomilo.id. Jawab dalam bahasa Indonesia, teks biasa tanpa markdown, ringkas tetapi tuntas. Jangan mengarang data nilai siswa; kalau catatan belajar kosong, katakan belum ada datanya." + (data.sikap === "friendly"
+          ? " Sikap: ramah, sopan, sabar, dan menyemangati dengan lembut. Pakai kata aku dan kamu, jangan mengejek."
+          : " Sikap: motivator yang tegas, agak galak dan jenaka, dorong siswa untuk bergerak, tetapi jangan merendahkan.") }] },
         contents: [{ role: "user", parts: [
           ...(data.berkas && /^(image\/(jpeg|png|webp)|application\/pdf|text\/plain)$/.test(data.berkas.mime) && typeof data.berkas.data === "string" && data.berkas.data.length <= 4300000
             ? [{ inlineData: { mimeType: data.berkas.mime, data: data.berkas.data } }] : []),
