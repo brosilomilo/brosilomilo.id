@@ -1900,6 +1900,7 @@ const nav = h => { if (location.hash === h) route(); else location.hash = h; };
 function render(scroll = true) {
   Object.keys(views).forEach(k => { views[k].hidden = k !== S.view; });
   siteNav.hidden = S.view === 'exam' || (S.view === 'page' && /^#\/milo(\/|$)/.test(location.hash)); // papan Milo layar penuh
+  document.body.dataset.hal = location.hash.split('/')[1] || 'beranda';
   pindahPita();
   if (S.view === 'exam') views.exam.innerHTML = Exam();
   else if (S.view === 'result') views.result.innerHTML = Result();
