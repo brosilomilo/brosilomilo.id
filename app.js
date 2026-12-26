@@ -1860,6 +1860,7 @@ function pageHtml(a, b) {
     return shell(`${crumb('Panduan')}<h1>Panduan</h1><p class="lead">Pilih jalur untuk membaca panduannya.</p>
       <div class="grid grid-3">${['TKA', 'SNBT'].map(k => `<a class="card jalur-card" href="#/panduan/${k}">${jalurTop(k)}<p>${esc(JALUR[k].desk)}</p><span class="btn btn-primary">Buka panduan ${IC.panah}</span></a>`).join('')}</div>`);
   }
+  if (a === 'daftar' || a === 'masuk') return akunHtml();
   if (a === 'chat') return chatHtml();
   if (a === 'milo') return BANK.length ? miloHtml() : shell(emptyBox('Bank soal belum termuat', 'Milo butuh bank soal untuk tahu soal yang kamu kerjakan. Tunggu sebentar atau muat ulang.', '<br><button class="btn btn-primary btn-sm" type="button" data-action="reload" style="margin-top:14px">Muat ulang</button>'));
   if (a === 'premium') return shell(`${crumb('Premium')}<h1>Premium</h1><p class="lead">Mulai gratis, bayar hanya kalau kamu butuh. Punya kode promo? Masukkan di bawah.</p><div class="harga-mount"></div>`);
@@ -1891,6 +1892,7 @@ function route() {
   views.page.innerHTML = pageHtml(a, b);
   renderHarga();
   render();
+  if (a === 'daftar' || a === 'masuk') akunMulai();
   if (a === 'chat') chatMulai();
   if (a === 'milo' && BANK.length) miloMulai(b);
 }
