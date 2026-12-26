@@ -27,11 +27,12 @@
   /* ---------- Auth anonim (untuk Tanya AI, promo, riwayat) ---------- */
   let authP = null;
   FB.ready = function () {
+    if (auth.currentUser) return Promise.resolve(auth.currentUser); // selalu akun yang sedang aktif
     if (authP) return authP;
     authP = new Promise((ok, no) => {
       let tried = false;
       const off = auth.onAuthStateChanged(u => {
-        if (u) { off(); ok(u); }
+        if (u) { off(); authP = null; ok(u); }
         else if (!tried) {
           tried = true;
           auth.signInAnonymously().catch(e => { off(); authP = null; no(new Error('Gagal masuk anonim. Aktifkan Anonymous di Firebase Authentication.')); });
