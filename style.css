@@ -1006,3 +1006,5 @@ button.pita:focus-visible{filter:brightness(1.3);outline:none}
   .kartu-papan{grid-column:2;grid-row:1/4;align-self:start}
   .coret .demo-papan .dp-svg{max-height:max(130px,min(250px,calc(100vh - 360px)))}
 }
+.demo-papan .dp-svg{display:block;width:100%;height:auto;stroke:none;fill:none}
+.demo-papan .dp-milo svg{width:100%;height:100%}
