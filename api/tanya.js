@@ -464,7 +464,11 @@ module.exports = async (req, res) => {
     try {
       const { r } = await panggilGemini(MODEL, {
         systemInstruction: { parts: [{ text: "Kamu Milo, tutor belajar TKA dan SNBT di brosilomilo.id. Gaya santai, agak galak dan jenaka, tetapi tidak merendahkan. Jawab dalam bahasa Indonesia, teks biasa tanpa markdown, ringkas tetapi tuntas. Jangan mengarang data nilai siswa; kalau catatan belajar kosong, katakan belum ada datanya." }] },
-        contents: [{ role: "user", parts: [{ text: `Catatan belajar: ${profil || "belum ada"}\n${lalu}\nSiswa: ${pertanyaan}\nMilo:` }] }],
+        contents: [{ role: "user", parts: [
+          ...(data.berkas && /^(image\/(jpeg|png|webp)|application\/pdf|text\/plain)$/.test(data.berkas.mime) && typeof data.berkas.data === "string" && data.berkas.data.length <= 4300000
+            ? [{ inlineData: { mimeType: data.berkas.mime, data: data.berkas.data } }] : []),
+          { text: `Catatan belajar: ${profil || "belum ada"}\n${lalu}\nSiswa: ${pertanyaan}\nMilo:` }
+        ] }],
         generationConfig: { maxOutputTokens: 4000, thinkingConfig: { thinkingLevel: "low" } }
       }, process.env.GEMINI_API_KEY);
       if (!r.ok) return out(r.status === 429 ? 429 : 502, { error: "Milo lagi gagal menjawab. Coba lagi sebentar." });
