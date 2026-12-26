@@ -1,9 +1,6 @@
 'use strict';
 /* Pratinjau Papan Milo di menu Belajar. Murni animasi lokal: tidak memanggil AI, server, atau suara. */
 (function () {
-  const nav = document.getElementById('siteNav'), papan = document.getElementById('demoPapan');
-  if (!nav || !papan) return;
-  const svg = papan.querySelector('.dp-svg'), kata = papan.querySelector('.dp-kata'), milo = papan.querySelector('.dp-milo');
   // G = garis [kelas, path], T = tulisan [x, y, teks, kelas], K = ucapan Milo
   const G = (d, c) => ({ d, c: c || 'tinta' }), T = (x, y, t, c) => ({ x, y, t, c: c || '' }), K = k => ({ k });
   const MATERI = [
@@ -19,9 +16,13 @@
       T(166, 130, 'L = 22 × 7'), T(180, 162, 'L = 154', 'merah'), G('M170 168c30 5 66-3 100 1', 'merah'), K('Seratus lima puluh empat. Beres!')]
   ];
   const tenang = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let token = 0, terakhir = -1;
   const jeda = ms => new Promise(r => setTimeout(r, tenang ? 0 : ms));
-  const buat = (nama, atr) => { const el = document.createElementNS('http://www.w3.org/2000/svg', nama); for (const k in atr) el.setAttribute(k, atr[k]); svg.appendChild(el); return el; };
+
+  // Satu papan = satu pemutar. Mengembalikan fungsi untuk menyalakan atau mematikannya.
+  function pasang(papan) {
+    const svg = papan.querySelector('.dp-svg'), kata = papan.querySelector('.dp-kata'), milo = papan.querySelector('.dp-milo');
+    let token = 0, terakhir = -1, hidup = false;
+    const buat = (nama, atr) => { const el = document.createElementNS('http://www.w3.org/2000/svg', nama); for (const k in atr) el.setAttribute(k, atr[k]); svg.appendChild(el); return el; };
 
   async function main(t) {
     while (t === token) {
@@ -58,14 +59,26 @@
     }
   }
 
-  let buka = false;
-  new MutationObserver(() => {
-    const b = nav.classList.contains('ditarik');
-    if (b === buka) return;
-    buka = b; token++;
-    if (!b) return;
-    if (!milo.firstChild) milo.innerHTML = MASKOT_SVG;
-    const m = milo.firstElementChild; m.dataset.state = 'speaking'; m.dataset.emosi = 'semangat';
-    main(token);
-  }).observe(nav, { attributes: true, attributeFilter: ['class'] });
+    return nyala => {
+      if (nyala === hidup) return;
+      hidup = nyala; token++;
+      if (!nyala) return;
+      if (!milo.firstChild) milo.innerHTML = MASKOT_SVG;
+      const m = milo.firstElementChild; m.dataset.state = 'speaking'; m.dataset.emosi = 'semangat';
+      main(token);
+    };
+  }
+
+  // Papan di menu Belajar: jalan selama menu terbuka
+  const nav = document.getElementById('siteNav'), diMenu = document.getElementById('demoPapan');
+  if (nav && diMenu) {
+    const atur = pasang(diMenu);
+    new MutationObserver(() => atur(nav.classList.contains('ditarik'))).observe(nav, { attributes: true, attributeFilter: ['class'] });
+  }
+  // Papan di beranda: jalan selama terlihat di layar
+  const diBeranda = document.getElementById('demoBeranda');
+  if (diBeranda) {
+    const atur = pasang(diBeranda);
+    new IntersectionObserver(x => atur(x[x.length - 1].isIntersecting), { threshold: .2 }).observe(diBeranda);
+  }
 })();
