@@ -71,6 +71,23 @@
   /* ---------- Status Premium (premium/{uid}: { paket, sampai }) ---------- */
   FB.premium = () => FB.ready().then(u => db.collection('premium').doc(u.uid).get()).then(d => d.exists ? d.data() : null);
 
+  /* ---------- Profil (profil/{uid}) dan hapus akun ---------- */
+  const pdoc = u => db.collection('profil').doc(u.uid);
+  FB.profilGet = () => FB.ready().then(u => pdoc(u).get()).then(d => d.exists ? d.data() : null);
+  FB.profilSet = data => FB.ready().then(u => pdoc(u).set(data));
+  FB.hapusAkun = async () => {
+    const u = await FB.ready();
+    // Firebase hanya mengizinkan hapus akun tak lama setelah masuk; cek dulu supaya data tidak terhapus setengah jalan
+    if (Date.now() - Date.parse(u.metadata.lastSignInTime) > 5 * 60 * 1000) throw new Error('Demi keamanan, keluar lalu masuk lagi, kemudian hapus akun.');
+    for (;;) {
+      const s = await db.collection('users').doc(u.uid).collection('riwayat').limit(100).get();
+      if (s.empty) break;
+      const b = db.batch(); s.docs.forEach(d => b.delete(d.ref)); await b.commit();
+    }
+    await pdoc(u).delete().catch(e => { if (e.code !== 'permission-denied') throw e; });
+    await u.delete();
+  };
+
   /* ---------- Riwayat skor ---------- */
   const rcol = u => db.collection('users').doc(u.uid).collection('riwayat');
   FB.riwayatAdd = item => FB.ready().then(u => rcol(u).add(Object.assign({}, item, { skor: Number(item.total) || 0 })));
