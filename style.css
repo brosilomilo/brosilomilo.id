@@ -1114,13 +1114,36 @@ button.pita:focus-visible{filter:brightness(1.3);outline:none}
 
 /* ---------- Foto akun, jendela akun, halaman profil ---------- */
 .tombol-akun.berfoto{width:40px;height:40px;padding:2px;justify-content:center;border-radius:50%}
-.ava{width:44px;height:44px;flex:none;border-radius:50%;object-fit:cover;display:grid;place-items:center;background:var(--accent);color:var(--on-accent);font:700 1.1rem 'Plus Jakarta Sans',sans-serif}
-.tombol-akun .ava{width:100%;height:100%;font-size:.95rem}
-.pf-pop{position:fixed;z-index:60;width:min(300px,calc(100vw - 24px));max-height:calc(100vh - 100px);overflow:auto;display:flex;flex-direction:column;gap:12px;padding:16px}
-.pf-kepala{display:flex;align-items:center;gap:10px}
-.pf-kepala div{min-width:0;display:grid}
-.pf-kepala small{color:var(--muted);overflow-wrap:anywhere}
-.pf-blok{display:grid;gap:8px;padding-top:12px;border-top:1px solid var(--border)}
+.ava{width:52px;height:52px;flex:none;border-radius:50%;border:2.5px solid var(--text);object-fit:cover;display:grid;place-items:center;background:var(--accent);color:var(--on-accent);font:700 1.2rem 'Plus Jakarta Sans',sans-serif}
+.tombol-akun .ava{width:100%;height:100%;border:0;font-size:.95rem}
+.pf-ikon{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pf-pop{position:fixed;z-index:60;width:min(300px,calc(100vw - 24px));max-height:calc(100vh - 100px);overflow:auto;display:flex;flex-direction:column;gap:6px;padding:16px}
+.pf-kepala{display:flex;align-items:center;gap:12px}
+.pf-kepala div{min-width:0;display:grid;overflow-wrap:anywhere}
+.pf-kotak{display:grid;gap:10px;margin:8px 0;padding:12px;border:2px dashed var(--border);border-radius:16px}
+.pf-paket{display:flex;align-items:center;gap:10px}
+.pf-paket div{display:grid}
+.pf-naik{display:flex;justify-content:center;gap:8px}
+.pf-menu{display:flex;align-items:center;gap:12px;width:100%;padding:9px 4px;border:0;background:none;color:var(--text);font:600 1.35rem 'Caveat',cursive;cursor:pointer;text-align:left}
+.pf-menu:hover{color:var(--accent)}
+button.pf-menu.pf-merah{border-top:2px dashed var(--border);color:var(--accent)}
+.pf-merah{color:var(--accent)}
+.pf-hal{max-width:600px;display:grid;gap:20px}
+.pf-kartu{display:grid;gap:12px;padding:22px;background:var(--accent);color:var(--on-accent)}
+.pf-kartu .ava{width:76px;height:76px;border-color:var(--on-accent)}
+.pf-kartu small{opacity:.8}
+.pf-kartu hr{position:relative;border:0;border-top:2px dashed currentColor;margin:4px 0}
+.pf-kartu .bar i{background:var(--on-accent)}
+.pf-atas{display:flex;justify-content:space-between;font:600 1.3rem 'Caveat',cursive}
+.pf-lencana{border:2px solid currentColor;border-radius:255px 15px 225px 15px/15px 225px 15px 255px;padding:0 10px}
+.pf-dua{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pf-dua div{display:grid;min-width:0;overflow-wrap:anywhere}
 .pf-baris{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:.9rem}
 .pf-kecil{font-size:.8rem;color:var(--muted)}
-.pf-hal{max-width:560px;display:grid;gap:18px}
+.pf-isi{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:2px dashed var(--border)}
+.pf-isi span{font-weight:600;flex:none}
+.akun .pf-isi input,.pf-isi select{border:0;background:none;text-align:right;font:inherit;color:var(--text);min-height:44px;min-width:0}
+.pf-foto{display:flex;align-items:center;gap:16px}
+.pf-foto .ava{width:84px;height:84px}
+.pf-foto div{display:grid;gap:6px}
+.akun textarea{width:100%;font:inherit;color:var(--text);background:var(--bg);border:2px solid var(--border);border-radius:12px;padding:10px 14px;resize:vertical}
